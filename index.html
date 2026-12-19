@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marco | MRS Logística – Protótipo</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF2F7;--card:#fff;--ink:#0F2540;--mut:#5B6B80;--navy:#0B2A55;--blue:#1F5FBF;--sig:#FFB400;--line:#D9E1EC;--ok:#1B8A5A;--sh:0 2px 10px rgba(11,42,85,.08);color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0A1424;--card:#13233B;--ink:#EAF0F8;--mut:#9AABC2;--line:#25395A;--sh:none;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0A1424;--card:#13233B;--ink:#EAF0F8;--mut:#9AABC2;--line:#25395A;--sh:none;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,system-ui,sans-serif;overflow-x:hidden}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;margin:0;letter-spacing:.01em}h2{font-size:26px}h3{font-size:20px}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 16px;font-weight:700;background:var(--sig);color:#1a1200}
+button.sec{background:transparent;color:var(--blue);border:1.5px solid var(--line)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+input,textarea{width:100%;font:inherit;padding:12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+.app{display:grid;min-height:100vh}.main{padding:16px 16px 92px;max-width:760px;width:100%;margin:0 auto}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
+nav button{flex:1;background:none;color:var(--mut);border-radius:0;padding:8px 2px;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button.on{color:var(--blue)}nav svg{width:22px;height:22px}.brand{display:none}
+@media(min-width:900px){.app{grid-template-columns:240px 1fr}nav{position:sticky;top:0;height:100vh;flex-direction:column;border-top:0;border-right:1px solid var(--line);padding:20px 12px;gap:4px}
+nav button{flex:none;flex-direction:row;font-size:16px;gap:12px;padding:12px;border-radius:12px;justify-content:flex-start}nav button.on{background:var(--bg)}.brand{display:flex;align-items:center;gap:10px;margin:0 0 18px 6px;font:700 28px "Barlow Condensed"}
+.main{padding:28px 32px;max-width:980px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+.card{background:var(--card);border-radius:18px;padding:16px;box-shadow:var(--sh);border:1px solid var(--line);margin-bottom:12px}
+.hero{background:var(--navy);color:#fff;border:0;position:relative;overflow:hidden}.hero .mut{color:#B9C8DE}
+.bal{font:700 46px/1 "Barlow Condensed"}.bal small{font-size:18px;color:var(--sig);margin-left:6px}
+.rail{height:14px;border-radius:7px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.25) 0 2px,transparent 2px 10px);position:relative;margin:12px 0 4px}
+.rail i{position:absolute;inset:0 auto 0 0;background:var(--sig);border-radius:7px}
+.light .rail{background:var(--line)}.light .rail i{background:var(--blue)}
+.mut{color:var(--mut);font-size:14px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--bg);color:var(--mut);white-space:nowrap}
+.tag.d{background:#DDEBFF;color:#154A99}.tag.p{background:#FFF0C7;color:#7A5200}.tag.c{background:#D8F3E6;color:#116040}
+.pts{font:700 20px "Barlow Condensed";color:var(--blue)}.pos{color:var(--ok)}.neg{color:#C2410C}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}.chips button{white-space:nowrap;background:var(--card);color:var(--ink);border:1.5px solid var(--line);padding:8px 14px}.chips button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}@media(min-width:900px){.tiles{grid-template-columns:repeat(3,1fr)}}
+.tile{text-align:center;padding:12px}.ph{height:90px;border-radius:12px;display:grid;place-items:center;font-size:40px;background:linear-gradient(135deg,#DDEBFF,#FFF0C7);margin-bottom:8px}
+.modal{position:fixed;inset:0;background:rgba(5,15,30,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--card);width:100%;max-width:520px;border-radius:22px 22px 0 0;padding:20px;max-height:90vh;overflow:auto;animation:up .2s}@media(min-width:900px){.modal{align-items:center}.sheet{border-radius:22px}}@keyframes up{from{transform:translateY(30px);opacity:0}}
+.steps{display:flex;gap:4px;margin:12px 0}.steps div{flex:1;font-size:11px;text-align:center;color:var(--mut)}.steps div:before{content:"";display:block;height:6px;border-radius:3px;background:var(--line);margin-bottom:4px}.steps .on{color:var(--ink);font-weight:700}.steps .on:before{background:var(--sig)}
+.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--navy)}.login .card{max-width:400px;width:100%;margin:0}
+.logo{width:64px;height:64px;border-radius:16px;background:var(--navy);display:grid;place-items:center;margin:0 auto 8px}
+.tl{border-left:3px dashed var(--line);padding-left:16px;margin-left:6px}.tl div{margin-bottom:14px;position:relative}.tl div:before{content:"";position:absolute;left:-24px;top:4px;width:13px;height:13px;border-radius:50%;background:var(--sig);border:3px solid var(--card)}
+.toast{background:#D8F3E6;color:#0b4a30;padding:12px;border-radius:12px;margin-top:12px;font-weight:600}
+.me{background:#FFF0C7;color:#3a2800}@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .me{background:#3b3010;color:#FFE9A8}}
+</style></head><body><div id="root"></div>
+<script>
+const $=s=>document.querySelector(s);
+const ico={home:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',mis:'<path d="M4 4v17M4 4h13l-2 4 2 4H4"/>',coin:'<circle cx="12" cy="12" r="9"/><path d="M9 9h5a2 2 0 010 3H9m0 0h5a2 2 0 010 3H9M12 6v12"/>',shop:'<path d="M5 8h14l-1 12H6zM9 8a3 3 0 016 0"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>'};
+const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ico[k]}</svg>`;
+const logo=`<svg width="40" height="40" viewBox="0 0 40 40"><path d="M8 34L16 6M32 34L24 6" stroke="#FFB400" stroke-width="4" stroke-linecap="round"/><path d="M12 26h16M14 17h12M16 8h8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>`;
+const M=[
+{id:1,g:'Diárias',n:'Participação no DDS',d:'Confirme presença no Diálogo Diário de Segurança.',p:20,f:'Diária',s:0},
+{id:2,g:'Diárias',n:'Divulgação de segurança',d:'Compartilhe uma campanha ou conteúdo de segurança.',p:30,f:'Diária',s:0},
+{id:3,g:'Operacionais',n:'Abertura de CRP',d:'Evidência de abertura de um CRP.',p:60,f:'Até 7 dias',s:0},
+{id:4,g:'Operacionais',n:'Resolução de CRP',d:'Evidência de resolução de um CRP.',p:80,f:'Até 7 dias',s:0},
+{id:5,g:'Operacionais',n:'Ideia de segurança em ação',d:'Cadastre uma ideia para tornar a operação mais segura.',p:150,f:'Mensal',s:0},
+{id:6,g:'Operacionais',n:'Percepção de risco iminente',d:'Registre um risco percebido antes que vire ocorrência.',p:100,f:'Sempre aberta',s:0},
+{id:7,g:'Operacionais',n:'Cuidado mútuo',d:'Registre uma atitude de cuidado com um colega.',p:50,f:'Sempre aberta',s:1},
+{id:8,g:'Operacionais',n:'Regras pela Vida',d:'Participe de uma iniciativa das Regras pela Vida.',p:70,f:'Mensal',s:0}];
+const SN=['Disponível','Em andamento','Enviada para avaliação','Aprovada','Concluída'];
+const ST=[['d',0],['p',1],['p',2],['p',3],['c',4]];
+const shop=[['Garrafa térmica','🧴',4000,'Produtos'],['Camiseta Marco','👕',6000,'Produtos'],['Mochila ferroviária','🎒',9000,'Produtos'],['Visita ao Centro de Controle','🚉',15000,'Experiências'],['Passeio de trem turístico','🚂',22000,'Experiências'],['Boné MRS','🧢',3500,'Acessórios'],['Chaveiro Bitolinha','🔑',1500,'Acessórios'],['Kit Destaque do mês','⭐',11000,'Destaques']];
+const rank=['Ana S.','Bruno M.','Carlos O.','Daniela R.','Eduardo P.','Fernanda L.'].map((n,i)=>[n,[1820,1560,0,1190,1040,980][i]]);
+const S={u:null,tab:'home',bal:1250,month:170,done:12,xp:75,cat:'Todos',hist:[['DDS realizado',20,'Hoje'],['Registro de cuidado mútuo',50,'Ontem'],['Missão de segurança concluída',100,'Há 3 dias'],['Resgate na Loja MRS',-500,'Há 6 dias']],det:null,item:null,msg:'',file:''};
+const fmt=n=>n.toLocaleString('pt-BR');
+const tag=s=>{const[c]=ST[s];return`<span class="tag ${c}">${SN[s]}</span>`};
+const mcard=m=>`<div class="card"><div class="row"><h3>${m.n}</h3><span class="pts">+${m.p}</span></div><div class="mut">${m.d}</div><div class="row" style="margin-top:10px">${tag(m.s)}<span class="mut">${m.f}</span><button onclick="openM(${m.id})">Ver missão</button></div></div>`;
+const hrow=h=>`<div class="row" style="padding:9px 0;border-top:1px solid var(--line)"><div>${h[0]}<div class="mut">${h[2]}</div></div><b class="${h[1]>0?'pos':'neg'}">${h[1]>0?'+':''}${h[1]} Bitolinhas</b></div>`;
+function login(){return`<div class="login"><div class="card" style="text-align:center"><div class="logo">${logo}</div><h1 style="font-size:40px">Marco</h1><p class="mut" style="margin:4px 0 12px">Segurança que faz a diferença.</p><div style="text-align:left"><label>Matrícula do colaborador</label><input id="mat" value="123456" inputmode="numeric"><label>Senha</label><input type="password" value="demo123"></div><button style="width:100%;margin-top:16px" onclick="enter()">Entrar</button><button class="sec" style="width:100%;margin-top:8px" onclick="enter()">Acessar demonstração</button><p class="mut" style="margin-top:12px">Protótipo com dados fictícios. Acesso real por matrícula corporativa será definido no MVP.</p></div></div>`}
+function home(){const q=M.filter(m=>m.s>0&&m.s<4),av=M.filter(m=>m.s==0).length;return`<div class="card hero"><div class="mut">Olá, Carlos! Vamos fazer um dia mais seguro?</div><div class="bal" style="margin-top:10px">${fmt(S.bal)}<small>Bitolinhas</small></div><div class="rail"><i style="width:${S.xp}%"></i></div><div class="row mut"><span>Nível: Guardião da Segurança</span><span>${S.xp}% para o próximo</span></div></div>
+<div class="grid2"><div><div class="card" style="border-left:6px solid var(--sig)"><div class="mut">Missão do dia</div><h3>Participação no DDS</h3><div class="mut">Confirme sua presença e ganhe +20 Bitolinhas.</div><button style="margin-top:10px" onclick="openM(1)">Ver missão</button></div>
+<div class="card"><div class="row"><div><b>${av} missões disponíveis</b><div class="mut">${q.length} em andamento</div></div><button class="sec" onclick="go('mis')">Abrir</button></div></div>
+<div class="card row"><div><b>Loja MRS</b><div class="mut">Veja recompensas ilustrativas</div></div><button onclick="go('shop')">Ir à loja</button></div></div>
+<div><div class="card"><h3>Em andamento</h3>${q.length?q.map(m=>`<div class="row" style="padding:8px 0"><span>${m.n}</span>${tag(m.s)}</div>`).join(''):'<div class="mut">Nenhuma missão em andamento. Escolha uma em Missões.</div>'}</div>
+<div class="card"><h3>Bitolinhas recentes</h3>${S.hist.slice(0,4).map(hrow).join('')}</div></div></div>`}
+function mis(){const cats=['Todos','Diárias','Operacionais'];return`<h2>Missões</h2><div class="mut" style="margin-bottom:8px">Valores ilustrativos de demonstração, não são regras oficiais.</div><div class="chips">${cats.map(c=>`<button class="${S.cat==c?'on':''}" onclick="S.cat='${c}';draw()">${c}</button>`).join('')}</div><div class="grid2">${M.filter(m=>S.cat=='Todos'||m.g==S.cat).map(mcard).join('')}</div>`}
+function wallet(){return`<h2>Carteira de Bitolinhas</h2><div class="card hero" style="margin-top:12px"><div class="mut">Saldo atual</div><div class="bal" id="bal">${fmt(S.bal)}<small>Bitolinhas</small></div><div class="mut" style="margin-top:6px">Acumuladas no mês: +${S.month}</div></div><div class="card"><h3>Movimentações</h3>${S.hist.map(hrow).join('')}</div>`}
+function store(){const cats=['Todos','Produtos','Experiências','Acessórios','Destaques'];return`<div class="row"><h2>Loja MRS</h2><b class="pts">${fmt(S.bal)}</b></div><div class="mut" style="margin-bottom:8px">Itens ilustrativos. Disponibilidade e regras reais ainda serão definidas.</div><div class="chips">${cats.map(c=>`<button class="${S.cat==c?'on':''}" onclick="S.cat='${c}';draw()">${c}</button>`).join('')}</div><div class="tiles">${shop.map((p,i)=>[p,i]).filter(([p])=>S.cat=='Todos'||p[3]==S.cat).map(([p,i])=>`<div class="card tile"><div class="ph">${p[1]}</div><b>${p[0]}</b><div class="pts">${fmt(p[2])}</div><button class="sec" style="width:100%;margin-top:6px" onclick="openI(${i})">Ver recompensa</button></div>`).join('')}</div>`}
+function prof(){const rk=[...rank.filter(r=>r[1]),['Carlos O. (você)',S.bal]].sort((a,b)=>b[1]-a[1]);return`<div class="card row"><div class="logo" style="margin:0;background:var(--sig);color:#1a1200;font:700 26px 'Barlow Condensed'">CO</div><div style="flex:1"><h3>Carlos Oliveira</h3><div class="mut">Matrícula 123456 · Operação Ferroviária (fictício)</div></div></div>
+<div class="grid2"><div><div class="card"><b>Guardião da Segurança</b><div class="light"><div class="rail"><i style="width:${S.xp}%"></i></div></div><div class="mut">${fmt(S.bal)} Bitolinhas acumuladas · ${S.done} missões concluídas</div></div>
+<div class="card"><h3>Conquistas</h3><div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin-top:8px"><span class="tag p">🛡️ Cuidado mútuo</span><span class="tag p">👁️ Olhar atento</span><span class="tag p">📣 Voz da segurança</span></div></div></div>
+<div class="card"><h3>Ranking de participação (demonstrativo)</h3><div class="mut">Reconhece engajamento em prevenção, sem incentivar pressa ou omissão.</div>${rk.map((r,i)=>`<div class="row ${r[0].includes('você')?'me':''}" style="padding:8px;border-radius:10px"><span>${i+1}. ${r[0]}</span><b>${fmt(r[1])}</b></div>`).join('')}</div></div>
+<div class="card"><h3>Visão do produto e MVP</h3><p class="mut">Marco incentiva colaboradores da MRS a praticar e registrar ações de segurança, com missões, reconhecimento em Bitolinhas e recompensas. Escopo inicial: login, missões, envio de evidência, carteira, loja e ranking. Backend Python e dados no Databricks são previstos, ainda não existem.</p><div class="tl"><div><b>Dezembro</b><div class="mut">Planejamento e definição do MVP</div></div><div><b>Janeiro</b><div class="mut">Desenvolvimento das funcionalidades principais</div></div><div><b>Fevereiro</b><div class="mut">Testes, validações e ajustes</div></div><div><b>Março</b><div class="mut">Entrega e apresentação da versão planejada</div></div></div><button class="sec" onclick="S.u=null;draw()">Sair</button></div>`}
+function mmodal(){const m=M.find(x=>x.id==S.det);if(!m)return'';const s=m.s;const body=s==0||s==1?`<label>Evidência (simulada)</label><button class="sec" onclick="S.file='evidencia_'+${m.id}+'.jpg';draw()">Selecionar arquivo</button> <span class="mut">${S.file||'Nenhum arquivo'}</span><label>Descrição</label><textarea rows="3" id="desc" placeholder="Conte o que foi feito"></textarea><button style="width:100%;margin-top:12px" onclick="sub(${m.id})">Enviar missão</button>`:s==2?`<div class="toast">Missão enviada com sucesso! Sua participação será avaliada.</div><button class="sec" style="width:100%;margin-top:12px" onclick="adv(${m.id})">Demo: simular avaliação</button>`:s==3?`<div class="toast">Aprovada pela avaliação.</div><button style="width:100%;margin-top:12px" onclick="adv(${m.id})">Demo: creditar Bitolinhas</button>`:`<div class="toast">Concluída! +${m.p} Bitolinhas creditadas.</div><button style="width:100%;margin-top:12px" onclick="go('shop')">Ir para a Loja MRS</button>`;
+const si=[0,1,2,3,4].map(i=>i==1?'':`<div class="${s>=(i==0?0:i)?'on':''}">${['Não iniciada','','Enviada','Aprovada','Creditada'][i]}</div>`).join('');return`<div class="modal" onclick="if(event.target==this){S.det=null;draw()}"><div class="sheet"><div class="row"><h3>${m.n}</h3><span class="pts">+${m.p}</span></div><div class="steps">${si}</div><b>Objetivo</b><div class="mut">${m.d} Valor ilustrativo de demonstração.</div><b>Como participar</b><div class="mut">Anexe uma evidência e descreva brevemente. A equipe avalia antes do crédito.</div>${body}<button class="sec" style="width:100%;margin-top:8px" onclick="S.det=null;draw()">Fechar</button></div></div>`}
+function imodal(){if(S.item==null)return'';const p=shop[S.item],ok=S.bal>=p[2];return`<div class="modal" onclick="if(event.target==this){S.item=null;S.msg='';draw()}"><div class="sheet"><div class="ph" style="height:130px">${p[1]}</div><h3>${p[0]}</h3><div class="pts">${fmt(p[2])} Bitolinhas</div><p class="mut">Recompensa ilustrativa para demonstração.</p>${S.msg?`<div class="toast">${S.msg}</div>`:ok?`<button style="width:100%" onclick="redeem()">Simular resgate</button>`:'<div class="mut">Saldo insuficiente para esta recompensa.</div>'}<button class="sec" style="width:100%;margin-top:8px" onclick="S.item=null;S.msg='';draw()">Fechar</button></div></div>`}
+function draw(){if(!S.u){$('#root').innerHTML=login();return}const v={home,mis,wallet,shop:store,prof}[S.tab]();const nav=[['home','Início'],['mis','Missões'],['coin','Bitolinhas'],['shop','Loja'],['user','Perfil']].map(([k,l])=>{const t={home:'home',mis:'mis',coin:'wallet',shop:'shop',user:'prof'}[k];return`<button class="${S.tab==t?'on':''}" onclick="go('${t}')">${svg(k)}${l}</button>`}).join('');
+$('#root').innerHTML=`<div class="app"><nav><div class="brand">${logo.replace('width="40" height="40"','width="32" height="32"')}Marco</div>${nav}</nav><main class="main">${v}</main></div>${mmodal()}${imodal()}`}
+function enter(){S.u=1;S.tab='home';draw()}
+function go(t){S.tab=t;S.det=null;S.cat='Todos';scrollTo(0,0);draw()}
+function openM(id){S.det=id;S.file='';draw()}
+function openI(i){S.item=i;S.msg='';draw()}
+function sub(id){const m=M.find(x=>x.id==id);m.s=2;draw()}
+function adv(id){const m=M.find(x=>x.id==id);m.s++;if(m.s==4){S.bal+=m.p;S.month+=m.p;S.done++;S.hist.unshift([m.n+' concluída',m.p,'Agora'])}draw()}
+function redeem(){const p=shop[S.item];S.bal-=p[2];S.hist.unshift(['Resgate simulado: '+p[0],-p[2],'Agora']);S.msg='Resgate simulado! Esta recompensa está sujeita à disponibilidade e às regras da Loja MRS.';draw()}
+draw();
+</script></body></html>
