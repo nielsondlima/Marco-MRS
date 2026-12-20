@@ -1,0 +1,38 @@
+/* Marco MRS: estilos seguindo o Manual de Marca MRS (dez/2026)
+   Cores digitais: Amarelo #FFEF00, Azul Marinho #00163D / #00245E, Azul #004EBD, Azul Médio #216CD8
+   Tipografia: Wix Madefor Display (títulos) e Wix Madefor Text (textos); Arial como alternativa. */
+:root{
+  --amarelo:#FFEF00; --amarelo-claro:#FFF8B7;
+  --marinho-escuro:#00163D; --marinho:#00245E; --azul:#004EBD; --azul-medio:#216CD8;
+  --verde:#00906C; --erro:#C62828;
+  --fundo:#F4F6FA; --cartao:#FFFFFF; --texto:#00163D; --mudo:#4A5A75; --linha:#D5DCE8;
+  --raio:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font:400 16px/1.5 "Wix Madefor Text",Arial,sans-serif;color:var(--texto);background:var(--fundo)}
+h1,h2,h3{font-family:"Wix Madefor Display",Arial,sans-serif;font-weight:700;margin:0;line-height:1.2}
+a{color:var(--azul)}
+.topo{background:var(--marinho-escuro);color:#fff;padding:20px 24px 56px}
+.topo .marca{font-family:"Wix Madefor Display",Arial,sans-serif;font-weight:800;font-size:22px;letter-spacing:.02em}
+.topo .marca span{color:var(--amarelo)}
+.topo p{margin:6px 0 0;color:#C9D4E8;font-size:15px}
+.conteudo{max-width:480px;margin:-36px auto 40px;padding:0 16px}
+.cartao{background:var(--cartao);border-radius:var(--raio);padding:24px;box-shadow:0 4px 18px rgba(0,22,61,.08)}
+.cartao h1{font-size:26px;margin-bottom:4px}
+.cartao .sub{color:var(--mudo);margin:0 0 20px}
+label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+input,select{width:100%;font:inherit;color:var(--texto);background:#fff;border:1.5px solid var(--linha);border-radius:10px;padding:12px 14px}
+input:focus,select:focus{outline:3px solid rgba(0,78,189,.25);border-color:var(--azul)}
+button{width:100%;margin-top:24px;font:700 16px "Wix Madefor Display",Arial,sans-serif;border:0;border-radius:10px;padding:14px;cursor:pointer;background:var(--amarelo);color:var(--marinho-escuro)}
+button:disabled{opacity:.6;cursor:default}
+.regras{list-style:none;padding:12px 14px;margin:10px 0 0;background:#F0F4FB;border-radius:10px;font-size:14px}
+.regras li{padding:2px 0 2px 22px;position:relative;color:var(--mudo)}
+.regras li::before{content:"○";position:absolute;left:2px}
+.regras li.ok{color:var(--verde)}
+.regras li.ok::before{content:"✓"}
+.aviso{margin-top:16px;padding:12px 14px;border-radius:10px;font-size:15px;display:none}
+.aviso.erro{display:block;background:#FDECEC;color:var(--erro)}
+.aviso.sucesso{display:block;background:#E6F5EF;color:var(--verde)}
+.aviso.info{display:block;background:var(--amarelo-claro);color:var(--marinho-escuro)}
+.rodape{text-align:center;margin-top:20px;font-size:15px}

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar | Marco MRS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700;800&family=Wix+Madefor+Text:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/marca.css">
+</head><body>
+<header class="topo"><div class="marca">Marco <span>·</span> MRS</div><p>Cultura de segurança, todos os dias.</p></header>
+<main class="conteudo"><div class="cartao">
+  <h1>Entrar</h1>
+  <p class="sub">Use o e-mail pessoal informado no cadastro.</p>
+  <form id="form" novalidate>
+    <label for="email">E-mail pessoal</label>
+    <input id="email" type="email" autocomplete="email" required>
+    <label for="senha">Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" required>
+    <p class="sub" style="margin:10px 0 0;font-size:14px">A senha deve ter:</p>
+    <ul class="regras" id="regras"></ul>
+    <button id="enviar" type="submit">Entrar</button>
+    <div class="aviso" id="aviso" role="status"></div>
+  </form>
+  <p class="rodape">Ainda não tem cadastro? <a href="cadastro.html">Criar cadastro</a></p>
+</div></main>
+<script type="module">
+import { supabase, montarRegras, mostrarAviso } from "./js/supabase.js";
+const $ = id => document.getElementById(id);
+const aviso = $("aviso");
+montarRegras($("regras"));
+
+const PAPEIS = { admin: "Admin", gestao: "Gestão", staff: "Staff", colaborador: "Colaborador" };
+
+async function verificarPerfil() {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+  const { data: perfil, error } = await supabase.from("perfis")
+    .select("nome_completo, papel, situacao").eq("id", user.id).single();
+  if (error || !perfil) return mostrarAviso(aviso, "erro", "Não encontramos o seu perfil. Fale com a sua coordenação.");
+  if (perfil.situacao === "aguardando_liberacao")
+    return mostrarAviso(aviso, "info", `Olá, ${perfil.nome_completo.split(" ")[0]}! Seu cadastro foi recebido e está aguardando liberação da sua coordenação.`);
+  if (perfil.situacao === "inativo")
+    return mostrarAviso(aviso, "erro", "Seu acesso está inativo. Fale com a sua coordenação.");
+  mostrarAviso(aviso, "sucesso", `Bem-vindo, ${perfil.nome_completo.split(" ")[0]}! Perfil: ${PAPEIS[perfil.papel]}. Abrindo o Marco...`);
+  setTimeout(() => location.href = "index.html", 1500);
+}
+verificarPerfil();
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("enviar").disabled = true;
+  const { error } = await supabase.auth.signInWithPassword({
+    email: $("email").value.trim(), password: $("senha").value,
+  });
+  $("enviar").disabled = false;
+  if (error) {
+    const msg = /confirm/i.test(error.message)
+      ? "Confirme o seu e-mail pelo link que enviamos antes de entrar."
+      : "E-mail ou senha incorretos.";
+    return mostrarAviso(aviso, "erro", msg);
+  }
+  verificarPerfil();
+});
+</script>
+</body></html>

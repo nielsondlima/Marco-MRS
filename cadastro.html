@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadastro | Marco MRS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Wix+Madefor+Display:wght@600;700;800&family=Wix+Madefor+Text:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/marca.css">
+</head><body>
+<header class="topo"><div class="marca">Marco <span>·</span> MRS</div><p>Cultura de segurança, todos os dias.</p></header>
+<main class="conteudo"><div class="cartao">
+  <h1>Criar cadastro</h1>
+  <p class="sub">Depois de enviar, a sua coordenação libera o acesso.</p>
+  <form id="form" novalidate>
+    <label for="nome">Nome completo</label>
+    <input id="nome" autocomplete="name" required>
+    <label for="nascimento">Data de nascimento</label>
+    <input id="nascimento" type="date" required>
+    <label for="coordenacao">Coordenação</label>
+    <select id="coordenacao" required><option value="">Carregando...</option></select>
+    <label for="cargo">Cargo</label>
+    <select id="cargo" required><option value="">Carregando...</option></select>
+    <label for="email">E-mail pessoal (será o seu login)</label>
+    <input id="email" type="email" autocomplete="email" required>
+    <label for="senha">Crie uma senha</label>
+    <input id="senha" type="password" autocomplete="new-password" required>
+    <ul class="regras" id="regras" aria-live="polite"></ul>
+    <label for="senha2">Repita a senha</label>
+    <input id="senha2" type="password" autocomplete="new-password" required>
+    <button id="enviar" type="submit">Criar cadastro</button>
+    <div class="aviso" id="aviso" role="status"></div>
+  </form>
+  <p class="rodape">Já tem cadastro? <a href="login.html">Entrar</a></p>
+</div></main>
+<script type="module">
+import { supabase, montarRegras, atualizarRegras, mostrarAviso } from "./js/supabase.js";
+const $ = id => document.getElementById(id);
+const regras = $("regras"), aviso = $("aviso");
+montarRegras(regras);
+$("senha").addEventListener("input", e => atualizarRegras(regras, e.target.value));
+
+async function carregarLista(tabela, select) {
+  const { data, error } = await supabase.from(tabela).select("id, nome").order("nome");
+  select.replaceChildren(new Option("Selecione", ""));
+  if (error) { mostrarAviso(aviso, "erro", "Não foi possível carregar as listas. Tente recarregar a página."); return; }
+  for (const item of data) select.add(new Option(item.nome, item.id));
+}
+carregarLista("coordenacoes", $("coordenacao"));
+carregarLista("cargos", $("cargo"));
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const nome = $("nome").value.trim().replace(/\s+/g, " ");
+  const senha = $("senha").value;
+  if (nome.split(" ").length < 2) return mostrarAviso(aviso, "erro", "Informe o nome completo, com sobrenome.");
+  if (!$("nascimento").value) return mostrarAviso(aviso, "erro", "Informe a data de nascimento.");
+  if (!$("coordenacao").value || !$("cargo").value) return mostrarAviso(aviso, "erro", "Escolha a coordenação e o cargo.");
+  if (!$("email").checkValidity() || !$("email").value) return mostrarAviso(aviso, "erro", "Informe um e-mail válido.");
+  if (!atualizarRegras(regras, senha)) return mostrarAviso(aviso, "erro", "A senha ainda não atende a todas as regras.");
+  if (senha !== $("senha2").value) return mostrarAviso(aviso, "erro", "As duas senhas não são iguais.");
+
+  $("enviar").disabled = true;
+  const { error } = await supabase.auth.signUp({
+    email: $("email").value.trim(),
+    password: senha,
+    options: {
+      emailRedirectTo: new URL("login.html", location.href).href,
+      data: {
+        nome_completo: nome,
+        data_nascimento: $("nascimento").value,
+        coordenacao_id: $("coordenacao").value,
+        cargo_id: $("cargo").value,
+      },
+    },
+  });
+  $("enviar").disabled = false;
+  if (error) return mostrarAviso(aviso, "erro", "Não foi possível criar o cadastro: " + error.message);
+  $("form").reset(); atualizarRegras(regras, "");
+  mostrarAviso(aviso, "sucesso", "Cadastro enviado! Abra o link que mandamos para o seu e-mail para confirmar. Depois, aguarde a liberação da sua coordenação.");
+});
+</script>
+</body></html>
