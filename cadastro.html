@@ -67,7 +67,7 @@ $("form").addEventListener("submit", async e => {
   if (senha !== $("senha2").value) return mostrarAviso(aviso, "erro", "As duas senhas não são iguais.");
 
   $("enviar").disabled = true;
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email: $("email").value.trim(),
     password: senha,
     options: {
@@ -83,6 +83,11 @@ $("form").addEventListener("submit", async e => {
   $("enviar").disabled = false;
   if (error) return mostrarAviso(aviso, "erro", "Não foi possível criar o cadastro: " + error.message);
   $("form").reset(); atualizarRegras(regras, "");
+  // Se a confirmação por e-mail estiver desligada no Supabase, o cadastro já vem com sessão
+  if (data?.session) {
+    await supabase.auth.signOut();
+    return mostrarAviso(aviso, "sucesso", "Cadastro enviado! Agora é só aguardar a liberação da sua coordenação. Depois, entre com o seu e-mail e senha.");
+  }
   mostrarAviso(aviso, "sucesso", "Cadastro enviado! Abra o link que mandamos para o seu e-mail para confirmar. Depois, aguarde a liberação da sua coordenação.");
 });
 </script>

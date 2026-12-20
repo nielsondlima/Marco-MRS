@@ -1,0 +1,53 @@
+# Piloto do Marco: passo a passo
+
+## 1. Preparar (uma vez, antes do piloto)
+
+1. **Rodar os ajustes do banco.** No Supabase, abra *SQL Editor*, clique em *New query*, cole todo o conteúdo de
+   `supabase/002_piloto.sql` e clique em *Run*. Deve aparecer "Success". Pode rodar de novo sem problema.
+2. **Ligar o site.** No GitHub, em *Settings → Pages*, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`, e salve.
+   Em 1 ou 2 minutos o app fica em `https://nielsondlima.github.io/marco-mrs/`.
+3. **Endereço do site no Supabase.** Em *Authentication → URL Configuration*:
+   *Site URL* = `https://nielsondlima.github.io/marco-mrs/` e, em *Redirect URLs*, adicione
+   `https://nielsondlima.github.io/marco-mrs/login.html`.
+4. **Confirmação de e-mail (recomendado desligar no piloto).** O envio de e-mails padrão do Supabase só manda poucos
+   e-mails por hora, e no dia do piloto muita gente vai se cadastrar ao mesmo tempo. Como a coordenação já libera cada
+   cadastro no painel, dá para desligar: *Authentication → Sign In / Providers → Email → Confirm email* desligado.
+5. **Primeiro Admin.** Faça o seu cadastro pelo site e rode no SQL Editor (trocando o e-mail):
+   `update public.perfis set papel = 'admin', situacao = 'ativo' where email = 'SEU_EMAIL';`
+6. **Coordenação da sede.** Entre no app, vá em *Painel → Coordenações e cargos* e confira se a coordenação e os cargos da
+   sede do piloto estão na lista (se não, adicione antes de divulgar o cadastro).
+7. **Missões e loja.** Em *Painel → Missões* e *Painel → Loja e resgates*, revise os textos, as Bitolinhas e os custos.
+   As 8 missões e os 8 itens do protótipo já vêm cadastrados como ponto de partida.
+   Atenção: no protótipo os itens custam de 1.500 a 22.000 Bitolinhas e as missões dão de 20 a 150; num piloto curto,
+   ninguém chega à loja. Vale baixar os custos ou usar mais "Boa prática" para o teste.
+8. **Staff e Gestão da sede.** Depois que eles se cadastrarem, libere e mude o perfil em *Painel → Cadastros → Editar perfil*.
+
+## 2. Roteiro de teste no dia
+
+| Quem | O que fazer | O que deve acontecer |
+|---|---|---|
+| Colaborador | Abrir o site no celular e criar cadastro | Mensagem "aguarde a liberação" |
+| Staff ou Gestão | *Painel → Cadastros* → *Liberar acesso* | Colaborador passa a entrar no app |
+| Colaborador | *Missões* → "Participação no DDS" → descrição (e foto) → *Enviar* | Missão fica "Enviada para avaliação" |
+| Staff | *Painel → Validar missões* → *Validar e creditar* | Bitolinhas aparecem na carteira do colaborador |
+| Staff | Recusar um envio com motivo | Colaborador vê "Recusada" e o motivo, e pode reenviar |
+| Colaborador | Tentar enviar o DDS de novo no mesmo dia | Aviso "Você já enviou esta missão neste período" |
+| Gestão | *Painel → Boa prática* → escolher pessoa, valor e motivo | Crédito aparece na carteira da pessoa |
+| Colaborador | *Loja* → escolher item → *Resgatar* | Saldo desconta e o pedido aparece em "Meus resgates" |
+| Admin | *Painel → Loja e resgates* → *Marcar como entregue* | Pedido fica "Entregue" |
+| Admin | *Painel → Missões* → *Editar* / *Nova missão* / *Encerrar* | Mudança aparece na hora para os colaboradores |
+| Todos | *Perfil* | Nível, missões concluídas e ranking da coordenação |
+
+## 3. O que cada perfil pode fazer
+
+- **Colaborador:** missões, carteira, loja, perfil e ranking.
+- **Staff:** tudo do colaborador + liberar cadastros da coordenação, validar missões e propor missões (o Admin aprova).
+- **Gestão:** tudo do colaborador + liberar cadastros, promover a Staff, dar Bitolinhas por boa prática e propor missões.
+- **Admin:** tudo, em todas as coordenações: cadastros e perfis, criar/editar/publicar/encerrar missões, aprovar missões
+  propostas, validar, loja e resgates, coordenações e cargos.
+
+## 4. Ainda não tem (próximos passos)
+
+- "Esqueci minha senha" pela tela de login.
+- Relatórios e exportação para a Gestão.
+- Notificações (aviso quando a missão é validada).

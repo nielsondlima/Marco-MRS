@@ -2,15 +2,19 @@
 
 Aplicativo para interação da gestão com os colaboradores, fortalecendo a cultura de segurança e a gestão na MRS Logística.
 
-## Estado atual
+## Como funciona
 
-Protótipo navegável em HTML único (`index.html`), sem back-end. Os dados exibidos são de exemplo.
+- **Front-end:** páginas estáticas no GitHub Pages (`index.html`, `login.html`, `cadastro.html`).
+- **Dados:** Supabase (login, banco e fotos de evidência). As regras de acesso ficam no banco.
+- **Perfis:** Colaborador (faz missões e resgata na loja), Staff (valida missões e libera cadastros da coordenação),
+  Gestão (libera cadastros, promove a Staff e reconhece boas práticas) e Admin (controla tudo: cadastros, perfis,
+  missões, loja e listas).
+- **Moeda:** Bitolinhas.
 
-## Plano
+## Arquivos
 
-- **Front-end:** hospedado no GitHub Pages.
-- **Dados:** Supabase (banco, login e armazenamento de fotos), em etapa futura.
-
-## Como abrir
-
-Abra `index.html` no navegador, ou acesse a versão publicada no GitHub Pages quando estiver ativa.
+- `supabase/schema.sql`: estrutura do banco (rodar uma vez).
+- `supabase/002_piloto.sql`: ajustes para o piloto (rodar uma vez, depois do schema).
+- `js/app.js`: abertura do app e navegação; `js/colaborador.js`: início, missões, carteira e perfil;
+  `js/loja.js`: loja; `js/painel.js`: painel de gestão.
+- `PILOTO.md`: passo a passo para colocar no ar e roteiro de teste.
