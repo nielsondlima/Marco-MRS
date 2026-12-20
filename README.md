@@ -14,7 +14,7 @@ Aplicativo para interação da gestão com os colaboradores, fortalecendo a cult
 ## Arquivos
 
 - `supabase/schema.sql`: estrutura do banco (rodar uma vez).
-- `supabase/002_piloto.sql`: ajustes para o piloto (rodar uma vez, depois do schema).
+- `supabase/002_piloto.sql` e `supabase/003_cargo_equipe.sql`: ajustes para o piloto (rodar uma vez cada, nessa ordem).
 - `js/app.js`: abertura do app e navegação; `js/colaborador.js`: início, missões, carteira e perfil;
   `js/loja.js`: loja; `js/painel.js`: painel de gestão.
 - `PILOTO.md`: passo a passo para colocar no ar e roteiro de teste.

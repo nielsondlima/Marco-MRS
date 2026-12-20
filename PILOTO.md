@@ -3,7 +3,8 @@
 ## 1. Preparar (uma vez, antes do piloto)
 
 1. **Rodar os ajustes do banco.** No Supabase, abra *SQL Editor*, clique em *New query*, cole todo o conteúdo de
-   `supabase/002_piloto.sql` e clique em *Run*. Deve aparecer "Success". Pode rodar de novo sem problema.
+   `supabase/002_piloto.sql` e clique em *Run*. Deve aparecer "Success". Depois faça o mesmo com
+   `supabase/003_cargo_equipe.sql`. Os dois podem rodar de novo sem problema.
 2. **Ligar o site.** No GitHub, em *Settings → Pages*, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`, e salve.
    Em 1 ou 2 minutos o app fica em `https://nielsondlima.github.io/marco-mrs/`.
 3. **Endereço do site no Supabase.** Em *Authentication → URL Configuration*:

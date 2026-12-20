@@ -165,7 +165,7 @@ export async function telaPerfil(main) {
   const sigla = (ini[0]?.[0] || "") + (ini.length > 1 ? ini[ini.length - 1][0] : "");
   const ranking = rk.error ? null : rk.data;
   main.innerHTML = `<div class="card row"><div class="logo" style="margin:0;background:var(--sig);color:#00163D;font:700 24px 'Wix Madefor Display',Arial,sans-serif">${h(sigla.toUpperCase())}</div>
-    <div style="flex:1"><h3>${h(p.nome_completo)}</h3><div class="mut">${h(p.cargos?.nome || "")} · ${h(p.coordenacoes?.nome || "")}</div><div class="mut">Perfil: ${PAPEIS[p.papel]}</div></div></div>
+    <div style="flex:1"><h3>${h(p.nome_completo)}</h3><div class="mut">${p.papel === "colaborador" ? h(p.cargos?.nome || "") : "Equipe de gestão"} · ${h(p.coordenacoes?.nome || "")}</div><div class="mut">Perfil: ${PAPEIS[p.papel]}</div></div></div>
   <div class="grid2"><div>
     <div class="card"><b>${nv.nome}</b><div class="light"><div class="rail"><i style="width:${nv.pct}%"></i></div></div>
       <div class="mut">${fmt(pts.ganho)} Bitolinhas conquistadas · ${fmt(conc.count || 0)} missões concluídas</div>
