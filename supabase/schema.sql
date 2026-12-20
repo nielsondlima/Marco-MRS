@@ -252,6 +252,15 @@ create policy "resgates proprios" on public.resgates for select using (colaborad
 create policy "pedir resgate" on public.resgates for insert with check (colaborador_id = auth.uid());
 create policy "admin gerencia resgates" on public.resgates for update using (meu_papel() = 'admin');
 
+-- ============ Permissões da API ============
+-- Projetos novos do Supabase não liberam as tabelas para a API sozinhos.
+-- As regras de acesso (RLS) acima continuam decidindo quais linhas cada pessoa vê.
+grant usage on schema public to anon, authenticated;
+grant select on public.coordenacoes, public.cargos to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.meu_papel(), public.minha_coordenacao() to anon, authenticated;
+
 -- ============ Primeiros Admins ============
 -- Depois que cada Admin fizer o próprio cadastro pela tela, rode (trocando o e-mail):
 --   update public.perfis set papel = 'admin', situacao = 'ativo' where email = 'EMAIL_DO_ADMIN';

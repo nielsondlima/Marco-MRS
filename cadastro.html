@@ -41,7 +41,13 @@ $("senha").addEventListener("input", e => atualizarRegras(regras, e.target.value
 async function carregarLista(tabela, select) {
   const { data, error } = await supabase.from(tabela).select("id, nome").order("nome");
   select.replaceChildren(new Option("Selecione", ""));
-  if (error) { mostrarAviso(aviso, "erro", "Não foi possível carregar as listas. Tente recarregar a página."); return; }
+  if (error || !data.length) {
+    console.error(tabela, error);
+    select.replaceChildren(new Option("Lista indisponível", ""));
+    mostrarAviso(aviso, "erro", `Não foi possível carregar a lista de ${tabela}. ` + (error ? `Erro: ${error.message}` : "A lista veio vazia."));
+    aviso.scrollIntoView({ block: "center" });
+    return;
+  }
   for (const item of data) select.add(new Option(item.nome, item.id));
 }
 carregarLista("coordenacoes", $("coordenacao"));
