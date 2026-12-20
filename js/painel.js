@@ -1,0 +1,338 @@
+// Painel de gestão: o que aparece depende do perfil (Admin, Gestão ou Staff)
+import { supabase } from "./supabase.js";
+import { S, carregarPerfil } from "./app.js";
+import { h, fmt, quando, dataCurta, FREQ, PAPEIS, SITUACOES, aviso, erroAmigavel, abrirJanela, fecharJanela } from "./ui.js";
+
+const SECOES = {
+  cadastros: { nome: "Cadastros", papeis: ["admin", "gestao", "staff"], tela: secCadastros },
+  missoes: { nome: "Missões", papeis: ["admin", "gestao", "staff"], tela: secMissoes },
+  validacao: { nome: "Validar missões", papeis: ["admin", "staff"], tela: secValidacao },
+  boapratica: { nome: "Boa prática", papeis: ["admin", "gestao"], tela: secBoaPratica },
+  loja: { nome: "Loja e resgates", papeis: ["admin"], tela: secLoja },
+  listas: { nome: "Coordenações e cargos", papeis: ["admin"], tela: secListas },
+};
+let secao = null;
+
+const ehAdmin = () => S.perfil.papel === "admin";
+const q = (el, s) => el.querySelector(s);
+const on = (el, s, ev, fn) => el.querySelectorAll(s).forEach(x => x.addEventListener(ev, fn));
+
+async function listas() {
+  const [c, g] = await Promise.all([
+    supabase.from("coordenacoes").select("id, nome").order("nome"),
+    supabase.from("cargos").select("id, nome").order("nome"),
+  ]);
+  if (c.error) throw c.error;
+  if (g.error) throw g.error;
+  return { coordenacoes: c.data, cargos: g.data };
+}
+
+async function contadores() {
+  const n = async (tabela, filtro) => {
+    let qy = supabase.from(tabela).select("id", { count: "exact", head: true });
+    for (const [k, v] of Object.entries(filtro)) qy = qy.eq(k, v);
+    const { count } = await qy;
+    return count || 0;
+  };
+  const p = S.perfil.papel;
+  const [cad, mis, val, res] = await Promise.all([
+    n("perfis", { situacao: "aguardando_liberacao" }),
+    p === "admin" ? n("missoes", { status: "aguardando_aprovacao" }) : 0,
+    p === "admin" || p === "staff" ? n("missoes_concluidas", { status: "enviada" }) : 0,
+    p === "admin" ? n("resgates", { status: "solicitado" }) : 0,
+  ]);
+  return { cadastros: cad, missoes: mis, validacao: val, loja: res };
+}
+
+export async function telaPainel(main) {
+  const disp = Object.entries(SECOES).filter(([, s]) => s.papeis.includes(S.perfil.papel));
+  if (!secao || !disp.some(([k]) => k === secao)) secao = disp[0][0];
+  const cont = await contadores().catch(() => ({}));
+  main.innerHTML = `<h2>Painel ${h(PAPEIS[S.perfil.papel])}</h2>
+    <div class="mut" style="margin-bottom:8px">${ehAdmin() ? "Você vê todas as coordenações." : `Coordenação: ${h(S.perfil.coordenacoes?.nome || "")}`}</div>
+    <div class="chips">${disp.map(([k, s]) => `<button data-sec="${k}" class="${secao === k ? "on" : ""}">${s.nome}${cont[k] ? `<span class="contador">${cont[k]}</span>` : ""}</button>`).join("")}</div>
+    <div id="secao"><div class="carregando">Carregando...</div></div>`;
+  on(main, "[data-sec]", "click", e => { secao = e.currentTarget.dataset.sec; telaPainel(main); });
+  const alvo = q(main, "#secao");
+  const recarregar = () => telaPainel(main);
+  try { await SECOES[secao].tela(alvo, recarregar); }
+  catch (e) { alvo.innerHTML = `<div class="card"><b>Não foi possível carregar.</b><div class="mut">${h(erroAmigavel(e))}</div></div>`; }
+}
+
+// =============== Cadastros ===============
+let filtroCad = "aguardando_liberacao", buscaCad = "";
+async function secCadastros(el, recarregar) {
+  const [{ data, error }, ls] = await Promise.all([
+    supabase.from("perfis").select("*, coordenacoes(nome), cargos(nome)").order("criado_em", { ascending: false }),
+    listas(),
+  ]);
+  if (error) throw error;
+  const n = s => data.filter(p => p.situacao === s).length;
+  const desenha = () => {
+    const termo = buscaCad.trim().toLowerCase();
+    const lista = data.filter(p => p.situacao === filtroCad && (!termo || p.nome_completo.toLowerCase().includes(termo) || p.email.toLowerCase().includes(termo)));
+    q(el, "#lista-cad").innerHTML = lista.map(p => `<div><div class="row"><div><b>${h(p.nome_completo)}</b>
+        <div class="mut">${h(p.cargos?.nome || "Sem cargo")} · ${h(p.coordenacoes?.nome || "Sem coordenação")}</div>
+        <div class="mut">${h(p.email)} · nasc. ${dataCurta(p.data_nascimento)} · cadastro ${dataCurta(p.criado_em)}</div></div>
+        <span class="tag ${p.papel === "colaborador" ? "n" : "d"}">${PAPEIS[p.papel]}</span></div>
+      <div class="acoes">${p.situacao === "aguardando_liberacao" ? `<button class="peq" data-liberar="${p.id}">Liberar acesso</button>` : ""}
+        ${p.id !== S.user.id ? `<button class="peq sec" data-editar="${p.id}">Editar perfil</button>` : '<span class="mut">Este é você</span>'}</div></div>`).join("")
+      || '<div class="vazio">Ninguém nesta lista.</div>';
+    on(el, "[data-liberar]", "click", async e => {
+      const b = e.currentTarget; b.disabled = true;
+      const { error } = await supabase.from("perfis").update({ situacao: "ativo", liberado_por: S.user.id }).eq("id", b.dataset.liberar);
+      if (error) { b.disabled = false; return aviso(q(el, "#aviso-cad"), "erro", erroAmigavel(error)); }
+      recarregar();
+    });
+    on(el, "[data-editar]", "click", e => editarPerfil(data.find(p => p.id === e.currentTarget.dataset.editar), ls, recarregar));
+  };
+  el.innerHTML = `<div class="card"><div class="chips">${Object.entries(SITUACOES).map(([k, v]) => `<button data-f="${k}" class="${filtroCad === k ? "on" : ""}">${v} (${n(k)})</button>`).join("")}</div>
+    <input id="busca-cad" placeholder="Buscar por nome ou e-mail" value="${h(buscaCad)}"><div class="aviso" id="aviso-cad"></div><div class="lista" id="lista-cad" style="margin-top:8px"></div></div>`;
+  on(el, "[data-f]", "click", e => { filtroCad = e.currentTarget.dataset.f; secCadastros(el, recarregar); });
+  q(el, "#busca-cad").addEventListener("input", e => { buscaCad = e.target.value; desenha(); });
+  desenha();
+}
+
+function editarPerfil(p, ls, recarregar) {
+  const meu = S.perfil.papel;
+  const papeis = meu === "admin" ? ["colaborador", "staff", "gestao", "admin"] : meu === "gestao" ? ["colaborador", "staff"] : ["colaborador"];
+  if (!papeis.includes(p.papel)) papeis.unshift(p.papel);
+  const opt = (lista, atual) => lista.map(([v, t]) => `<option value="${h(v)}" ${String(v) === String(atual) ? "selected" : ""}>${h(t)}</option>`).join("");
+  const el = abrirJanela(`<h3>${h(p.nome_completo)}</h3><div class="mut">${h(p.email)}</div>
+    <label for="e-papel">Perfil</label><select id="e-papel">${opt(papeis.map(x => [x, PAPEIS[x]]), p.papel)}</select>
+    <div class="mut" style="margin-top:6px">Colaborador faz missões · Staff valida missões e libera cadastros · Gestão libera, promove a Staff e dá pontos por boa prática · Admin controla tudo.</div>
+    <label for="e-sit">Situação</label><select id="e-sit">${opt(Object.entries(SITUACOES), p.situacao)}</select>
+    ${meu === "admin" ? `<label for="e-coord">Coordenação</label><select id="e-coord">${opt(ls.coordenacoes.map(c => [c.id, c.nome]), p.coordenacao_id)}</select>
+      <label for="e-cargo">Cargo</label><select id="e-cargo">${opt(ls.cargos.map(c => [c.id, c.nome]), p.cargo_id)}</select>
+      <label class="chk"><input type="checkbox" id="e-rel" ${p.staff_ve_relatorio ? "checked" : ""}> Staff pode ver os pontos da coordenação</label>` : ""}
+    <div class="aviso" id="aviso-ed"></div>
+    <button id="salvar" style="width:100%;margin-top:14px">Salvar</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Cancelar</button>`);
+  q(el, "#salvar").addEventListener("click", async e => {
+    const mud = { papel: q(el, "#e-papel").value, situacao: q(el, "#e-sit").value };
+    if (mud.situacao === "ativo" && p.situacao !== "ativo") mud.liberado_por = S.user.id;
+    if (meu === "admin") Object.assign(mud, { coordenacao_id: +q(el, "#e-coord").value, cargo_id: +q(el, "#e-cargo").value, staff_ve_relatorio: q(el, "#e-rel").checked });
+    e.target.disabled = true;
+    const { data, error } = await supabase.from("perfis").update(mud).eq("id", p.id).select("id");
+    if (error || !data?.length) { e.target.disabled = false; return aviso(q(el, "#aviso-ed"), "erro", error ? erroAmigavel(error) : "Você não tem permissão para esta mudança."); }
+    fecharJanela(); recarregar();
+  });
+}
+
+// =============== Missões ===============
+const STATUS_M = { aguardando_aprovacao: ["p", "Aguardando aprovação"], publicada: ["c", "Publicada"], encerrada: ["n", "Encerrada"], recusada: ["r", "Recusada"] };
+let filtroMis = "publicada";
+async function secMissoes(el, recarregar) {
+  const [{ data, error }, ls] = await Promise.all([
+    supabase.from("missoes").select("*").order("categoria").order("titulo"),
+    listas(),
+  ]);
+  if (error) throw error;
+  const nomeCoord = id => id ? (ls.coordenacoes.find(c => c.id === id)?.nome || "—") : "Todas as coordenações";
+  const lista = data.filter(m => m.status === filtroMis);
+  const admin = ehAdmin();
+  el.innerHTML = `<div class="card"><div class="row"><div class="mut">${admin ? "Crie, edite, publique e encerre as missões do app." : "Proponha missões para a sua coordenação. O Admin aprova antes de publicar."}</div>
+      <button id="nova">${admin ? "Nova missão" : "Propor missão"}</button></div>
+    <div class="chips" style="margin-top:12px">${Object.entries(STATUS_M).map(([k, v]) => `<button data-f="${k}" class="${filtroMis === k ? "on" : ""}">${v[1]} (${data.filter(m => m.status === k).length})</button>`).join("")}</div>
+    <div class="aviso" id="aviso-mis"></div>
+    <div class="lista">${lista.map(m => `<div><div class="row"><div><b>${h(m.titulo)}</b><div class="mut">${h(m.categoria)} · ${FREQ[m.frequencia]}${m.exige_evidencia ? " · exige foto" : ""} · ${h(nomeCoord(m.coordenacao_id))}</div>
+        ${m.inicio || m.fim ? `<div class="mut">Período: ${m.inicio ? dataCurta(m.inicio) : "…"} até ${m.fim ? dataCurta(m.fim) : "…"}</div>` : ""}</div><span class="pts">+${fmt(m.pontos)}</span></div>
+        ${m.descricao ? `<div class="mut">${h(m.descricao)}</div>` : ""}
+        ${admin ? `<div class="acoes"><button class="peq sec" data-editar="${m.id}">Editar</button>
+          ${m.status === "aguardando_aprovacao" ? `<button class="peq" data-st="publicada" data-id="${m.id}">Aprovar e publicar</button><button class="peq perigo" data-st="recusada" data-id="${m.id}">Recusar</button>` : ""}
+          ${m.status === "publicada" ? `<button class="peq perigo" data-st="encerrada" data-id="${m.id}">Encerrar</button>` : ""}
+          ${m.status === "encerrada" || m.status === "recusada" ? `<button class="peq" data-st="publicada" data-id="${m.id}">Publicar de novo</button>` : ""}</div>` : ""}</div>`).join("")
+      || '<div class="vazio">Nenhuma missão nesta lista.</div>'}</div></div>`;
+  on(el, "[data-f]", "click", e => { filtroMis = e.currentTarget.dataset.f; secMissoes(el, recarregar); });
+  q(el, "#nova").addEventListener("click", () => editarMissao(null, ls, data, recarregar));
+  on(el, "[data-editar]", "click", e => editarMissao(data.find(m => m.id == e.currentTarget.dataset.editar), ls, data, recarregar));
+  on(el, "[data-st]", "click", async e => {
+    const b = e.currentTarget; b.disabled = true;
+    const mud = { status: b.dataset.st };
+    if (b.dataset.st === "publicada") mud.aprovada_por = S.user.id;
+    const { error } = await supabase.from("missoes").update(mud).eq("id", b.dataset.id);
+    if (error) { b.disabled = false; return aviso(q(el, "#aviso-mis"), "erro", erroAmigavel(error)); }
+    recarregar();
+  });
+}
+
+function editarMissao(m, ls, todas, recarregar) {
+  const admin = ehAdmin();
+  const v = m || { titulo: "", descricao: "", pontos: 50, frequencia: "livre", categoria: "Operacionais", exige_evidencia: false, coordenacao_id: admin ? null : S.perfil.coordenacao_id, inicio: "", fim: "" };
+  const cats = [...new Set(["Diárias", "Operacionais", ...todas.map(x => x.categoria)])];
+  const coords = admin ? [["", "Todas as coordenações"], ...ls.coordenacoes.map(c => [c.id, c.nome])] : [[S.perfil.coordenacao_id, S.perfil.coordenacoes?.nome || "Minha coordenação"]];
+  const opt = (lista, atual) => lista.map(([k, t]) => `<option value="${h(k)}" ${String(k) === String(atual ?? "") ? "selected" : ""}>${h(t)}</option>`).join("");
+  const el = abrirJanela(`<h3>${m ? "Editar missão" : admin ? "Nova missão" : "Propor missão"}</h3>
+    <label for="m-tit">Título</label><input id="m-tit" maxlength="80" value="${h(v.titulo)}">
+    <label for="m-desc">Descrição (o que a pessoa precisa fazer)</label><textarea id="m-desc" rows="3">${h(v.descricao || "")}</textarea>
+    <div class="form2"><div><label for="m-pts">Bitolinhas</label><input id="m-pts" type="number" min="1" step="1" inputmode="numeric" value="${h(v.pontos)}"></div>
+      <div><label for="m-freq">Frequência</label><select id="m-freq">${opt(Object.entries(FREQ), v.frequencia)}</select></div></div>
+    <label for="m-cat">Categoria</label><input id="m-cat" list="m-cats" value="${h(v.categoria)}"><datalist id="m-cats">${cats.map(c => `<option value="${h(c)}">`).join("")}</datalist>
+    <label for="m-coord">Para quem</label><select id="m-coord" ${admin ? "" : "disabled"}>${opt(coords, v.coordenacao_id)}</select>
+    <div class="form2"><div><label for="m-ini">Começa em (opcional)</label><input id="m-ini" type="date" value="${h(v.inicio || "")}"></div>
+      <div><label for="m-fim">Termina em (opcional)</label><input id="m-fim" type="date" value="${h(v.fim || "")}"></div></div>
+    <label class="chk"><input type="checkbox" id="m-foto" ${v.exige_evidencia ? "checked" : ""}> Exigir foto como evidência</label>
+    <div class="mut">Frequência: "Diária" pode ser feita uma vez por dia, "Sempre aberta" quantas vezes a pessoa quiser (cada envio é avaliado).</div>
+    <div class="aviso" id="aviso-m"></div>
+    <button id="salvar" style="width:100%;margin-top:14px">${m ? "Salvar alterações" : admin ? "Criar e publicar" : "Enviar para aprovação"}</button>
+    <button class="sec" data-fechar style="width:100%;margin-top:8px">Cancelar</button>`);
+  q(el, "#salvar").addEventListener("click", async e => {
+    const dados = {
+      titulo: q(el, "#m-tit").value.trim(),
+      descricao: q(el, "#m-desc").value.trim() || null,
+      pontos: parseInt(q(el, "#m-pts").value, 10),
+      frequencia: q(el, "#m-freq").value,
+      categoria: q(el, "#m-cat").value.trim() || "Operacionais",
+      coordenacao_id: q(el, "#m-coord").value ? +q(el, "#m-coord").value : null,
+      inicio: q(el, "#m-ini").value || null,
+      fim: q(el, "#m-fim").value || null,
+      exige_evidencia: q(el, "#m-foto").checked,
+    };
+    const av = q(el, "#aviso-m");
+    if (!dados.titulo) return aviso(av, "erro", "Informe o título.");
+    if (!(dados.pontos > 0)) return aviso(av, "erro", "As Bitolinhas precisam ser um número maior que zero.");
+    if (dados.inicio && dados.fim && dados.fim < dados.inicio) return aviso(av, "erro", "A data de término é antes do início.");
+    e.target.disabled = true;
+    const r = m
+      ? await supabase.from("missoes").update(dados).eq("id", m.id).select("id")
+      : await supabase.from("missoes").insert({ ...dados, tipo: "manual", status: "aguardando_aprovacao" }).select("id");
+    if (r.error || !r.data?.length) { e.target.disabled = false; return aviso(av, "erro", r.error ? erroAmigavel(r.error) : "Você não tem permissão para esta mudança."); }
+    fecharJanela(); recarregar();
+  });
+}
+
+// =============== Validação ===============
+async function secValidacao(el, recarregar) {
+  const sel = "*, missoes(titulo, pontos), perfis!missoes_concluidas_colaborador_id_fkey(nome_completo, coordenacoes(nome))";
+  const [pend, feitas] = await Promise.all([
+    supabase.from("missoes_concluidas").select(sel).eq("status", "enviada").order("enviada_em"),
+    supabase.from("missoes_concluidas").select(sel).neq("status", "enviada").order("validada_em", { ascending: false }).limit(15),
+  ]);
+  if (pend.error) throw pend.error;
+  const cartao = (c, acoes) => `<div><div class="row"><div><b>${h(c.missoes?.titulo)}</b><div class="mut">${h(c.perfis?.nome_completo)}${ehAdmin() ? ` · ${h(c.perfis?.coordenacoes?.nome || "")}` : ""} · ${quando(c.enviada_em)}</div></div><span class="pts">+${fmt(c.missoes?.pontos)}</span></div>
+    ${c.evidencia_texto ? `<div style="margin-top:6px">${h(c.evidencia_texto)}</div>` : ""}
+    ${c.evidencia_url ? `<img class="foto" alt="Foto da evidência" data-foto="${h(c.evidencia_url)}">` : '<div class="mut">Sem foto.</div>'}
+    ${acoes ? `<div class="acoes"><button class="peq" data-validar="${c.id}">Validar e creditar</button><button class="peq perigo" data-recusar="${c.id}">Recusar</button></div>`
+      : `<div class="mut">${c.status === "validada" ? "✓ Validada" : "✗ Recusada"}${c.motivo_recusa ? `: ${h(c.motivo_recusa)}` : ""} · ${quando(c.validada_em)}</div>`}</div>`;
+  el.innerHTML = `<div class="card"><h3>Aguardando validação (${pend.data.length})</h3><div class="mut">Ao validar, as Bitolinhas são creditadas na hora. Você não pode validar uma missão sua.</div>
+      <div class="aviso" id="aviso-val"></div><div class="lista">${pend.data.map(c => cartao(c, c.colaborador_id !== S.user.id)).join("") || '<div class="vazio">Nada para validar agora.</div>'}</div></div>
+    <div class="card"><h3>Avaliadas recentemente</h3><div class="lista">${(feitas.data || []).map(c => cartao(c, false)).join("") || '<div class="vazio">Nenhuma ainda.</div>'}</div></div>`;
+  // Fotos privadas: gera um link temporário para cada uma
+  el.querySelectorAll("[data-foto]").forEach(async img => {
+    const { data } = await supabase.storage.from("evidencias").createSignedUrl(img.dataset.foto, 3600);
+    if (data?.signedUrl) img.src = data.signedUrl; else img.replaceWith(Object.assign(document.createElement("div"), { className: "mut", textContent: "Foto indisponível." }));
+  });
+  on(el, "[data-validar]", "click", async e => {
+    const b = e.currentTarget; b.disabled = true;
+    const { error } = await supabase.from("missoes_concluidas").update({ status: "validada" }).eq("id", b.dataset.validar);
+    if (error) { b.disabled = false; return aviso(q(el, "#aviso-val"), "erro", erroAmigavel(error)); }
+    recarregar();
+  });
+  on(el, "[data-recusar]", "click", e => {
+    const id = e.currentTarget.dataset.recusar;
+    const j = abrirJanela(`<h3>Recusar envio</h3><label for="motivo">Motivo (a pessoa vai ver)</label><textarea id="motivo" rows="3" placeholder="Ex.: a foto não mostra o CRP"></textarea>
+      <div class="aviso" id="aviso-rec"></div><button id="ok" style="width:100%;margin-top:12px">Recusar envio</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Voltar</button>`);
+    q(j, "#ok").addEventListener("click", async ev => {
+      ev.target.disabled = true;
+      const { error } = await supabase.from("missoes_concluidas").update({ status: "recusada", motivo_recusa: q(j, "#motivo").value.trim() || null }).eq("id", id);
+      if (error) { ev.target.disabled = false; return aviso(q(j, "#aviso-rec"), "erro", erroAmigavel(error)); }
+      fecharJanela(); recarregar();
+    });
+  });
+}
+
+// =============== Boa prática ===============
+async function secBoaPratica(el, recarregar) {
+  const [pes, rec] = await Promise.all([
+    supabase.from("perfis").select("id, nome_completo, coordenacoes(nome)").eq("situacao", "ativo").neq("id", S.user.id).order("nome_completo"),
+    supabase.from("pontos").select("*, perfis!pontos_colaborador_id_fkey(nome_completo)").eq("origem", "boa_pratica").order("criado_em", { ascending: false }).limit(15),
+  ]);
+  if (pes.error) throw pes.error;
+  el.innerHTML = `<div class="card"><h3>Reconhecer uma boa prática</h3><div class="mut">Credite Bitolinhas por uma atitude de segurança observada no dia a dia.</div>
+      <label for="bp-pessoa">Pessoa</label><select id="bp-pessoa"><option value="">Escolha...</option>${pes.data.map(p => `<option value="${p.id}">${h(p.nome_completo)}${ehAdmin() ? ` (${h(p.coordenacoes?.nome || "")})` : ""}</option>`).join("")}</select>
+      <div class="form2"><div><label for="bp-qtd">Bitolinhas</label><input id="bp-qtd" type="number" min="1" step="1" value="50" inputmode="numeric"></div><div></div></div>
+      <label for="bp-motivo">Motivo (a pessoa vai ver)</label><input id="bp-motivo" maxlength="140" placeholder="Ex.: Parou a atividade ao perceber um risco">
+      <div class="aviso" id="aviso-bp"></div><button id="bp-ok" style="margin-top:14px">Creditar Bitolinhas</button></div>
+    <div class="card"><h3>Reconhecimentos recentes</h3><div class="lista">${(rec.data || []).map(p => `<div class="row"><div>${h(p.perfis?.nome_completo)}<div class="mut">${h(p.motivo)} · ${quando(p.criado_em)}</div></div><b class="pos">+${fmt(p.quantidade)}</b></div>`).join("") || '<div class="vazio">Nenhum ainda.</div>'}</div></div>`;
+  q(el, "#bp-ok").addEventListener("click", async e => {
+    const av = q(el, "#aviso-bp");
+    const dados = { colaborador_id: q(el, "#bp-pessoa").value, quantidade: parseInt(q(el, "#bp-qtd").value, 10), motivo: q(el, "#bp-motivo").value.trim(), origem: "boa_pratica", concedido_por: S.user.id };
+    if (!dados.colaborador_id) return aviso(av, "erro", "Escolha a pessoa.");
+    if (!(dados.quantidade > 0)) return aviso(av, "erro", "Informe as Bitolinhas.");
+    if (!dados.motivo) return aviso(av, "erro", "Informe o motivo.");
+    dados.motivo = "Boa prática: " + dados.motivo;
+    e.target.disabled = true;
+    const { error } = await supabase.from("pontos").insert(dados);
+    if (error) { e.target.disabled = false; return aviso(av, "erro", erroAmigavel(error)); }
+    recarregar();
+  });
+}
+
+// =============== Loja (Admin) ===============
+async function secLoja(el, recarregar) {
+  const [rec, res] = await Promise.all([
+    supabase.from("recompensas").select("*").order("custo_pontos"),
+    supabase.from("resgates").select("*, recompensas(nome, icone, custo_pontos), perfis!resgates_colaborador_id_fkey(nome_completo, coordenacoes(nome))").order("criado_em", { ascending: false }).limit(100),
+  ]);
+  if (rec.error) throw rec.error;
+  if (res.error) throw res.error;
+  const SIT = { solicitado: ["p", "Solicitado"], entregue: ["c", "Entregue"], cancelado: ["n", "Cancelado"] };
+  el.innerHTML = `<div class="card"><h3>Resgates</h3><div class="mut">Marque como entregue quando a pessoa receber. Cancelar devolve as Bitolinhas.</div><div class="aviso" id="aviso-res"></div>
+      <div class="lista">${res.data.map(r => `<div><div class="row"><div>${h(r.recompensas?.icone)} <b>${h(r.recompensas?.nome)}</b><div class="mut">${h(r.perfis?.nome_completo)} · ${h(r.perfis?.coordenacoes?.nome || "")} · ${quando(r.criado_em)}</div></div><span class="tag ${SIT[r.status]?.[0] || "n"}">${SIT[r.status]?.[1] || h(r.status)}</span></div>
+        ${r.status === "solicitado" ? `<div class="acoes"><button class="peq" data-res="entregue" data-id="${r.id}">Marcar como entregue</button><button class="peq perigo" data-res="cancelado" data-id="${r.id}">Cancelar e devolver</button></div>` : ""}</div>`).join("") || '<div class="vazio">Nenhum resgate ainda.</div>'}</div></div>
+    <div class="card"><div class="row"><h3>Recompensas</h3><button class="peq" id="nova-rec">Nova recompensa</button></div>
+      <div class="lista">${rec.data.map(i => `<div class="row"><div>${h(i.icone)} <b>${h(i.nome)}</b><div class="mut">${h(i.categoria)} · ${fmt(i.custo_pontos)} Bitolinhas · ${i.estoque == null ? "estoque livre" : `estoque ${fmt(i.estoque)}`}${i.ativo ? "" : " · oculta"}</div></div><button class="peq sec" data-rec="${i.id}">Editar</button></div>`).join("") || '<div class="vazio">Nenhuma recompensa.</div>'}</div></div>`;
+  on(el, "[data-res]", "click", async e => {
+    const b = e.currentTarget; b.disabled = true;
+    const { error } = await supabase.from("resgates").update({ status: b.dataset.res }).eq("id", b.dataset.id);
+    if (error) { b.disabled = false; return aviso(q(el, "#aviso-res"), "erro", erroAmigavel(error)); }
+    recarregar();
+  });
+  const editar = i => {
+    const v = i || { nome: "", icone: "🎁", categoria: "Produtos", custo_pontos: 1000, estoque: null, descricao: "", ativo: true };
+    const j = abrirJanela(`<h3>${i ? "Editar recompensa" : "Nova recompensa"}</h3>
+      <div class="form2"><div><label for="r-nome">Nome</label><input id="r-nome" value="${h(v.nome)}"></div><div><label for="r-ico">Ícone (emoji)</label><input id="r-ico" maxlength="4" value="${h(v.icone)}"></div></div>
+      <label for="r-desc">Descrição (opcional)</label><input id="r-desc" value="${h(v.descricao || "")}">
+      <div class="form2"><div><label for="r-cat">Categoria</label><input id="r-cat" value="${h(v.categoria)}"></div><div><label for="r-custo">Custo em Bitolinhas</label><input id="r-custo" type="number" min="1" value="${h(v.custo_pontos)}"></div></div>
+      <label for="r-est">Estoque (vazio = sem limite)</label><input id="r-est" type="number" min="0" value="${v.estoque ?? ""}">
+      <label class="chk"><input type="checkbox" id="r-ativo" ${v.ativo ? "checked" : ""}> Mostrar na loja</label>
+      <div class="aviso" id="aviso-r"></div><button id="ok" style="width:100%;margin-top:12px">Salvar</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Cancelar</button>`);
+    q(j, "#ok").addEventListener("click", async ev => {
+      const est = q(j, "#r-est").value;
+      const d = { nome: q(j, "#r-nome").value.trim(), icone: q(j, "#r-ico").value.trim() || "🎁", descricao: q(j, "#r-desc").value.trim() || null, categoria: q(j, "#r-cat").value.trim() || "Produtos", custo_pontos: parseInt(q(j, "#r-custo").value, 10), estoque: est === "" ? null : parseInt(est, 10), ativo: q(j, "#r-ativo").checked };
+      if (!d.nome || !(d.custo_pontos > 0)) return aviso(q(j, "#aviso-r"), "erro", "Informe o nome e um custo maior que zero.");
+      ev.target.disabled = true;
+      const r = i ? await supabase.from("recompensas").update(d).eq("id", i.id) : await supabase.from("recompensas").insert(d);
+      if (r.error) { ev.target.disabled = false; return aviso(q(j, "#aviso-r"), "erro", erroAmigavel(r.error)); }
+      fecharJanela(); recarregar();
+    });
+  };
+  q(el, "#nova-rec").addEventListener("click", () => editar(null));
+  on(el, "[data-rec]", "click", e => editar(rec.data.find(i => i.id == e.currentTarget.dataset.rec)));
+}
+
+// =============== Coordenações e cargos (Admin) ===============
+async function secListas(el, recarregar) {
+  const ls = await listas();
+  const bloco = (tabela, titulo, itens) => `<div class="card"><h3>${titulo}</h3><div class="lista">${itens.map(i => `<div class="row"><span>${h(i.nome)}</span><button class="peq sec" data-ren="${tabela}" data-id="${i.id}" data-nome="${h(i.nome)}">Renomear</button></div>`).join("")}</div>
+    <div class="row" style="margin-top:10px"><input id="novo-${tabela}" placeholder="Nova opção"><button class="peq" data-add="${tabela}">Adicionar</button></div></div>`;
+  el.innerHTML = `<div class="aviso" id="aviso-ls"></div><div class="grid2">${bloco("coordenacoes", "Coordenações", ls.coordenacoes)}${bloco("cargos", "Cargos", ls.cargos)}</div>`;
+  const av = q(el, "#aviso-ls");
+  on(el, "[data-add]", "click", async e => {
+    const t = e.currentTarget.dataset.add, nome = q(el, `#novo-${t}`).value.trim();
+    if (!nome) return;
+    const { error } = await supabase.from(t).insert({ nome });
+    if (error) return aviso(av, "erro", erroAmigavel(error));
+    recarregar();
+  });
+  on(el, "[data-ren]", "click", e => {
+    const b = e.currentTarget;
+    const j = abrirJanela(`<h3>Renomear</h3><input id="nome" value="${h(b.dataset.nome)}"><div class="aviso" id="aviso-ren"></div><button id="ok" style="width:100%;margin-top:12px">Salvar</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Cancelar</button>`);
+    q(j, "#ok").addEventListener("click", async () => {
+      const { error } = await supabase.from(b.dataset.ren).update({ nome: q(j, "#nome").value.trim() }).eq("id", b.dataset.id);
+      if (error) return aviso(q(j, "#aviso-ren"), "erro", erroAmigavel(error));
+      fecharJanela(); recarregar();
+    });
+  });
+}
+
+export { carregarPerfil };
