@@ -48,7 +48,7 @@
 ## 3. O que cada perfil pode fazer
 
 - **Colaborador:** missões, check-in, quiz, jogo, carteira, loja, perfil e ranking. Só a operação (perfil Colaborador) ganha Bitolinhas.
-- **Staff:** não ganha Bitolinhas (pode conhecer o quiz e o jogo como treino); libera cadastros da coordenação, validar missões e propor missões (o Admin aprova).
+- **Staff:** não ganha Bitolinhas (pode conhecer o quiz e o jogo como treino); libera cadastros da coordenação, valida missões e propõe missões (o Admin aprova).
 - **Gestão:** só enxerga a própria coordenação. Não ganha Bitolinhas. Painel *Minha equipe* (participação, ranking da equipe,
   quem ainda não participou, missões mais enviadas), liberar cadastros, promover a Staff, dar Bitolinhas por boa prática e propor missões.
 - **Admin:** tudo, em todas as coordenações: painel *Visão geral* com filtro por coordenação, cadastros e perfis, criar/editar/publicar/encerrar missões, aprovar missões
