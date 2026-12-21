@@ -1,6 +1,7 @@
 // Telas do colaborador: início, missões (com envio de evidência), carteira e perfil
 import { supabase } from "./supabase.js";
 import { S, irPara, desenhar, sair } from "./app.js";
+import { cardDiario } from "./diario.js";
 import { h, fmt, quando, dataCurta, hojeBR, periodoAtual, FREQ, PAPEIS, aviso, erroAmigavel, abrirJanela, fecharJanela, reduzirFoto, nivel } from "./ui.js";
 
 // ---------- Dados ----------
@@ -62,6 +63,7 @@ export async function telaInicio(main) {
     <div class="bal" style="margin-top:10px">${fmt(pts.saldo)}<small>Bitolinhas</small></div>
     <div class="rail"><i style="width:${nv.pct}%"></i></div>
     <div class="row mut"><span>Nível: ${nv.nome}</span><span>${nv.proximo ? `Faltam ${fmt(nv.falta)}` : "Nível máximo"}</span></div></div>
+  <div id="diario"></div>
   <div class="grid2"><div>
     ${doDia ? `<div class="card" style="border-left:6px solid var(--sig)"><div class="mut">Missão do dia</div><h3>${h(doDia.titulo)}</h3><div class="mut">${h(doDia.descricao || "")} Ganhe +${fmt(doDia.pontos)} Bitolinhas.</div><button style="margin-top:10px" data-missao="${doDia.id}">Ver missão</button></div>`
       : `<div class="card" style="border-left:6px solid var(--ok)"><div class="mut">Missões de hoje</div><h3>Tudo enviado por hoje!</h3><div class="mut">Volte amanhã para novas missões.</div></div>`}
@@ -73,6 +75,8 @@ export async function telaInicio(main) {
   </div></div>`;
   main.querySelectorAll("[data-ir]").forEach(b => b.addEventListener("click", () => irPara(b.dataset.ir)));
   main.querySelectorAll("[data-missao]").forEach(b => b.addEventListener("click", () => abrirMissao(missoes.find(m => m.id == b.dataset.missao))));
+  // Check-in, quiz e jogo: ao ganhar Bitolinhas, a tela inicial é redesenhada para atualizar o saldo
+  await cardDiario(main.querySelector("#diario"), () => telaInicio(main)).catch(() => {});
 }
 
 // ---------- Missões ----------
