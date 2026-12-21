@@ -1,8 +1,12 @@
-// Jogo "Olho na Via": inspirado no Shisa Kanko (apontar e falar) das ferrovias japonesas.
-// O trem avança; a cada situação o jogador escolhe a ação certa e "fala" a chamada em voz alta.
+// Jogo "Olho na Via" (circulação): o trem avança e, a cada situação, o jogador escolhe a ação certa
+// diante de sinais, passagens em nível, bandeiras, placas e pessoas na via.
 // Sem bônus por velocidade: o tempo é folgado, o que conta é a atenção.
 import { supabase } from "./supabase.js";
 import { h, fmt, abrirJanela, erroAmigavel } from "./ui.js";
+import { arred, texto, sombra, semSombra, ladrilhar, texturaGrama, viaVertical, trilho, paisagemLateral, locomotiva, pessoa, capa } from "./jogo-arte.js";
+
+export const JOGO_ID = "olho-na-via";
+export const JOGO_NOME = "Olho na Via";
 
 const ACOES = {
   seguir: { nome: "Seguir", ic: "▶" },
@@ -34,9 +38,9 @@ function embaralhar(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { co
 export function abrirJogo(aoMudar, ganha = true) {
   let valeu = false;
   const el = abrirJanela(`<div class="jogo-intro">
-    <div class="row"><h3>🚦 Olho na Via</h3><button class="sec peq" data-fechar>Fechar</button></div>
-    <p class="mut">Você está no comando do trem. Em cada situação, <b>aponte e fale</b> o que está vendo e escolha a ação certa: seguir, reduzir, parar ou buzinar.</p>
-    <div class="compromisso"><div class="mut">Prática das ferrovias japonesas</div><b>Shisa Kanko (apontar e falar)</b><div class="mut">Maquinistas japoneses apontam para cada sinal e falam em voz alta o que veem. O gesto e a fala tiram o cérebro do "piloto automático" e reduzem muito os erros.</div></div>
+    <div class="row"><span></span><button class="sec peq" data-fechar>Fechar</button></div>
+    ${capa("🚦", JOGO_NOME, "Circulação de trem")}
+    <p class="mut">Você está no comando do trem. Em cada situação, observe a sinalização e a via e escolha a ação certa: seguir, reduzir, parar ou buzinar.</p>
     <p class="mut">São ${RODADAS} situações. Não precisa correr: o que conta é a atenção. ${ganha ? "A 1ª partida do dia vale Bitolinhas." : "Para você é treino: só a operação ganha Bitolinhas."}</p>
     <p class="mut" style="font-size:12px">Situações simplificadas para treinar a atenção. Na operação, siga sempre o regulamento e os procedimentos da MRS.</p>
     <button id="comecar" style="width:100%;margin-top:6px">Começar</button></div>`);
@@ -62,10 +66,10 @@ function iniciar(el, aoRegistrar, ganha) {
   window.addEventListener("resize", medir);
 
   const fila = embaralhar(CENAS).slice(0, RODADAS);
-  let rodada = 0, acertos = 0, cena = null, y = 0, fase = "vindo", vel = 1, alvoVel = 1, trilho = 0, espera = 0, buzina = 0, vivo = true;
+  let rodada = 0, acertos = 0, cena = null, y = 0, fase = "vindo", vel = 1, alvoVel = 1, dist = 0, espera = 0, buzina = 0, vivo = true;
   const resultados = [];
   const tempoRodada = () => 5.2 - rodada * 0.12;  // segundos até chegar ao trem (folgado)
-  const tremY = () => H - 70;
+  const tremY = () => H - 96;
   const zona = () => tremY() - 40;
 
   const proxima = () => {
@@ -87,7 +91,7 @@ function iniciar(el, aoRegistrar, ganha) {
     alvoVel = !certo ? 0 : cena.acao === "parar" ? 0 : cena.acao === "reduzir" ? 0.45 : 1;
     if (!certo) vel = Math.min(vel, 0.3);
     chamada.className = "chamada " + (certo ? "ok" : "erro");
-    chamada.innerHTML = certo ? `👉 ${h(cena.chamada)}` : acao ? `✋ ${h(cena.dica)}<br><small>Certo: ${h(ACOES[cena.acao].nome)}</small>` : `⏱ Faltou atenção! ${h(cena.dica)}`;
+    chamada.innerHTML = certo ? `✔ ${h(cena.chamada)}` : acao ? `✋ ${h(cena.dica)}<br><small>Certo: ${h(ACOES[cena.acao].nome)}</small>` : `⏱ Faltou atenção! ${h(cena.dica)}`;
     placar.textContent = `Situação ${rodada + 1} de ${RODADAS} · ${acertos} ${acertos === 1 ? "acerto" : "acertos"}`;
     espera = certo ? 1.7 : 2.6;
   };
@@ -99,14 +103,14 @@ function iniciar(el, aoRegistrar, ganha) {
     const dt = Math.min(0.05, (agora - ult) / 1000); ult = agora;
     vel += (alvoVel - vel) * Math.min(1, dt * 2.5);
     const v = (zona() + 50) / tempoRodada();
-    trilho = (trilho + v * vel * dt) % 40;
+    dist += v * vel * dt;
     if (cena) {
       y += v * vel * dt;
       if (fase === "vindo" && y >= zona()) responder(null);
       if (fase === "resposta") { espera -= dt; if (espera <= 0) { rodada++; if (rodada >= RODADAS) return fim(); proxima(); } }
     }
     buzina = Math.max(0, buzina - dt);
-    desenhar(ctx, W, H, trilho, cena, y, tremY(), buzina);
+    desenhar(ctx, W, H, dist, cena, y, tremY(), buzina, vel);
     requestAnimationFrame(passo);
   };
   proxima();
@@ -122,7 +126,7 @@ function iniciar(el, aoRegistrar, ganha) {
       <button id="j-de-novo" class="sec" style="width:100%;margin-top:14px">Jogar de novo (treino)</button>
       <button data-fechar style="width:100%;margin-top:8px">Fechar</button>`;
     el.querySelector("#j-de-novo").addEventListener("click", () => iniciar(el, aoRegistrar, ganha));
-    const { data, error } = await supabase.rpc("registrar_jogo", { p_jogo: "olho-na-via", p_acertos: acertos, p_total: RODADAS });
+    const { data, error } = await supabase.rpc("registrar_jogo", { p_jogo: JOGO_ID, p_acertos: acertos, p_total: RODADAS });
     const pts = el.querySelector("#j-pts");
     if (!pts) return;
     if (error) { pts.textContent = erroAmigavel(error); return; }
@@ -136,88 +140,112 @@ function iniciar(el, aoRegistrar, ganha) {
 }
 
 // ---------- Desenho ----------
-const COR = { brita: "#8A8F98", dormente: "#6B4A2B", trilho: "#C9CED6", marinho: "#00245E", amarelo: "#FFEF00", mato: "#3E7A3A", mato2: "#4C8A45" };
+const MARGEM = 110;  // faixa de mato de cada lado com árvores
 
-function desenhar(c, W, H, off, cena, y, tremY, buzina) {
-  const cx = W / 2, larg = 70;
-  c.fillStyle = COR.mato; c.fillRect(0, 0, W, H);
-  c.fillStyle = COR.mato2;
-  for (let i = -1; i < H / 40 + 1; i++) { const yy = i * 40 + off; c.fillRect(18, yy, 6, 6); c.fillRect(W - 30, yy + 20, 6, 6); }
-  c.fillStyle = COR.brita; c.fillRect(cx - larg / 2 - 18, 0, larg + 36, H);
-  c.fillStyle = COR.dormente;
-  for (let i = -1; i < H / 20 + 1; i++) c.fillRect(cx - larg / 2 - 10, i * 20 + (off % 20), larg + 20, 8);
-  c.fillStyle = COR.trilho; c.fillRect(cx - larg / 2, 0, 5, H); c.fillRect(cx + larg / 2 - 5, 0, 5, H);
-
-  if (cena) desenharCena(c, cena.id, cx, y, larg, W);
-
-  // Trem (vista de cima)
-  c.fillStyle = COR.marinho; arred(c, cx - 30, tremY, 60, 90, 10); c.fill();
-  c.fillStyle = COR.amarelo; c.fillRect(cx - 30, tremY + 6, 60, 10);
-  c.fillStyle = "#9FC3FF"; arred(c, cx - 20, tremY + 22, 40, 14, 4); c.fill();
-  c.fillStyle = "#fff"; c.beginPath(); c.arc(cx - 20, tremY + 4, 4, 0, 7); c.arc(cx + 20, tremY + 4, 4, 0, 7); c.fill();
+function desenhar(c, W, H, dist, cena, y, tremY, buzina, vel) {
+  const cx = W / 2, g = 32;
+  ladrilhar(c, texturaGrama(), 0, 0, W, H, dist);
+  paisagemLateral(c, W, H, dist, Math.max(40, cx - g - 50));
+  viaVertical(c, cx, H, dist, g);
+  if (cena) desenharCena(c, cena.id, cx, y, g, W, dist);
+  locomotiva(c, cx, tremY, 60, 120);
   if (buzina > 0) {
-    c.strokeStyle = `rgba(255,239,0,${buzina})`; c.lineWidth = 3;
-    for (let r = 1; r <= 3; r++) { c.beginPath(); c.arc(cx, tremY, 20 + r * 14 + (1 - buzina) * 20, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+    c.strokeStyle = `rgba(255,239,0,${buzina})`; c.lineWidth = 3; c.lineCap = "round";
+    for (let r = 1; r <= 3; r++) { c.beginPath(); c.arc(cx, tremY, 22 + r * 14 + (1 - buzina) * 24, Math.PI * 1.2, Math.PI * 1.8); c.stroke(); }
   }
+  velocimetro(c, W, vel);
+  // vinheta suave nas bordas
+  const v = c.createRadialGradient(cx, H / 2, Math.min(W, H) * 0.35, cx, H / 2, Math.max(W, H) * 0.75);
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.35)");
+  c.fillStyle = v; c.fillRect(0, 0, W, H);
 }
 
-function arred(c, x, y, w, hh, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + hh, r); c.arcTo(x + w, y + hh, x, y + hh, r); c.arcTo(x, y + hh, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function velocimetro(c, W, vel) {
+  const x = 46, y = H_VEL, r = 30, kmh = Math.round(vel * 40);
+  c.fillStyle = "rgba(0,22,61,.82)"; c.beginPath(); c.arc(x, y, r + 6, 0, 7); c.fill();
+  c.strokeStyle = "rgba(255,255,255,.2)"; c.lineWidth = 5; c.beginPath(); c.arc(x, y, r - 4, Math.PI * 0.75, Math.PI * 2.25); c.stroke();
+  c.strokeStyle = kmh > 30 ? "#30D158" : kmh > 10 ? "#FFD60A" : "#FF453A";
+  c.beginPath(); c.arc(x, y, r - 4, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * Math.min(1, vel))); c.stroke();
+  texto(c, String(kmh), x, y - 2, "#fff", 16); texto(c, "km/h", x, y + 13, "#B9C8DE", 9, "600");
+}
+const H_VEL = 44;
 
-function poste(c, x, y) { c.fillStyle = "#333"; c.fillRect(x - 3, y, 6, 34); }
+function poste(c, x, y, alt = 36) { c.fillStyle = "rgba(0,0,0,.3)"; c.fillRect(x + 1, y + 2, 7, alt); c.fillStyle = "#4A4F57"; c.fillRect(x - 3, y, 6, alt); c.fillStyle = "#2B2F36"; c.fillRect(x - 8, y + alt - 4, 16, 6); }
 
 function sinal(c, x, y, aceso) {
   poste(c, x, y);
-  c.fillStyle = "#111"; arred(c, x - 13, y - 52, 26, 56, 6); c.fill();
   const cores = { vermelho: "#FF3B30", amarelo: "#FFD60A", verde: "#30D158" };
+  sombra(c, 10, 5);
+  const caixa = c.createLinearGradient(x - 15, 0, x + 15, 0);
+  caixa.addColorStop(0, "#1A1A1A"); caixa.addColorStop(0.5, "#333"); caixa.addColorStop(1, "#111");
+  c.fillStyle = caixa; arred(c, x - 15, y - 58, 30, 62, 8); c.fill();
+  semSombra(c);
   ["vermelho", "amarelo", "verde"].forEach((k, i) => {
-    c.fillStyle = k === aceso ? cores[k] : "#3a3a3a";
-    c.beginPath(); c.arc(x, y - 42 + i * 17, 6.5, 0, 7); c.fill();
-    if (k === aceso) { c.fillStyle = cores[k] + "55"; c.beginPath(); c.arc(x, y - 42 + i * 17, 12, 0, 7); c.fill(); }
+    const yy = y - 46 + i * 19;
+    if (k === aceso) {
+      const halo = c.createRadialGradient(x, yy, 2, x, yy, 26);
+      halo.addColorStop(0, cores[k] + "AA"); halo.addColorStop(1, cores[k] + "00");
+      c.fillStyle = halo; c.beginPath(); c.arc(x, yy, 26, 0, 7); c.fill();
+    }
+    c.fillStyle = k === aceso ? cores[k] : "#2E2E2E"; c.beginPath(); c.arc(x, yy, 7, 0, 7); c.fill();
+    if (k === aceso) { c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.arc(x - 2, yy - 2, 2.2, 0, 7); c.fill(); }
+    c.fillStyle = "#111"; c.fillRect(x - 10, yy - 10, 20, 3);  // pala
   });
 }
 
-function pessoa(c, x, y, colete = "#FF8A00", bandeira = null) {
-  c.fillStyle = colete; c.beginPath(); c.arc(x, y, 11, 0, 7); c.fill();        // ombros/colete (vista de cima)
-  c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill();         // capacete
-  if (bandeira) {
-    c.strokeStyle = "#333"; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 10, y); c.lineTo(x + 22, y - 22); c.stroke();
-    c.fillStyle = bandeira; c.fillRect(x + 22, y - 30, 18, 12);
-  }
-}
-
-function placa(c, x, y, texto, fundo = "#FFFFFF", cor = "#00163D") {
+function placa(c, x, y, txt, fundo = "#FFFFFF", cor = "#00163D") {
   poste(c, x, y);
-  c.fillStyle = fundo; c.strokeStyle = cor; c.lineWidth = 2;
-  arred(c, x - 16, y - 32, 32, 32, 5); c.fill(); c.stroke();
-  c.fillStyle = cor; c.font = "bold 15px Arial"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(texto, x, y - 16);
+  sombra(c, 8, 4);
+  c.fillStyle = fundo; arred(c, x - 18, y - 36, 36, 36, 6); c.fill();
+  semSombra(c);
+  c.strokeStyle = cor; c.lineWidth = 3; arred(c, x - 15, y - 33, 30, 30, 5); c.stroke();
+  texto(c, txt, x, y - 18, cor, 16);
 }
 
-function desenharCena(c, id, cx, y, larg, W) {
-  const lado = cx + larg / 2 + 34;
+function carro(c, x, y) {
+  sombra(c, 8, 4);
+  const g = c.createLinearGradient(x - 34, 0, x + 34, 0); g.addColorStop(0, "#B71C1C"); g.addColorStop(0.5, "#E53935"); g.addColorStop(1, "#B71C1C");
+  c.fillStyle = g; arred(c, x - 34, y - 15, 68, 30, 8); c.fill(); semSombra(c);
+  c.fillStyle = "#1B2A3A"; arred(c, x - 14, y - 12, 28, 24, 4); c.fill();
+  c.fillStyle = "rgba(160,200,255,.6)"; arred(c, x + 12, y - 11, 9, 22, 3); c.fill(); arred(c, x - 22, y - 11, 8, 22, 3); c.fill();
+  c.fillStyle = "#FFF6C0"; c.fillRect(x + 31, y - 12, 3, 6); c.fillRect(x + 31, y + 6, 3, 6);
+}
+
+function pedras(c, x, y) {
+  sombra(c, 6, 4);
+  const pedra = (px, py, rx, ry, rot) => { const g = c.createRadialGradient(px - rx * 0.3, py - ry * 0.4, 1, px, py, rx); g.addColorStop(0, "#9A9A9A"); g.addColorStop(1, "#4A4A4A"); c.fillStyle = g; c.beginPath(); c.ellipse(px, py, rx, ry, rot, 0, 7); c.fill(); };
+  pedra(x - 8, y, 24, 15, 0.3); pedra(x + 16, y - 8, 13, 10, 0); pedra(x + 2, y + 10, 9, 7, 0.6);
+  semSombra(c);
+}
+
+function desenharCena(c, id, cx, y, g, W) {
+  const lado = cx + g + 48;
   switch (id) {
     case "sinal_verde": return sinal(c, lado, y, "verde");
     case "sinal_amarelo": return sinal(c, lado, y, "amarelo");
     case "sinal_vermelho": return sinal(c, lado, y, "vermelho");
-    case "pessoa_via": return pessoa(c, cx + 8, y, "#FF8A00");
-    case "bandeira_vermelha": return pessoa(c, lado, y, "#FF8A00", "#E53935");
-    case "bandeira_amarela": pessoa(c, lado, y, "#FF8A00", "#FFD60A"); return pessoa(c, lado + 26, y + 30, "#FF8A00");
-    case "bandeira_verde": return pessoa(c, lado, y, "#FF8A00", "#30D158");
-    case "equipe_lado": pessoa(c, lado, y); pessoa(c, lado + 24, y + 16); return pessoa(c, cx - larg / 2 - 34, y + 8);
+    case "pessoa_via": return pessoa(c, cx + 8, y);
+    case "bandeira_vermelha": return pessoa(c, lado, y, "#E53935");
+    case "bandeira_amarela": pessoa(c, lado, y, "#FFD60A"); return pessoa(c, lado + 28, y + 32);
+    case "bandeira_verde": return pessoa(c, lado, y, "#30D158");
+    case "equipe_lado": pessoa(c, lado, y); pessoa(c, lado + 26, y + 18); return pessoa(c, cx - g - 48, y + 8);
     case "placa_vel": return placa(c, lado, y, "30");
     case "placa_buzina": return placa(c, lado, y, "B", "#FFEF00");
-    case "obstaculo": {
-      c.fillStyle = "#5E5E5E"; c.beginPath(); c.ellipse(cx - 6, y, 22, 14, 0.3, 0, 7); c.fill();
-      c.fillStyle = "#777"; c.beginPath(); c.ellipse(cx + 14, y - 6, 12, 9, 0, 0, 7); c.fill(); return;
-    }
+    case "obstaculo": return pedras(c, cx, y);
     case "pn_livre": case "pn_carro": {
-      c.fillStyle = "#4A4A4A"; c.fillRect(0, y - 22, W, 44);
-      c.fillStyle = "#EDEDED"; for (let x = 0; x < W; x += 28) c.fillRect(x, y - 2, 14, 4);
-      c.fillStyle = COR.trilho; c.fillRect(cx - larg / 2, y - 22, 5, 44); c.fillRect(cx + larg / 2 - 5, y - 22, 5, 44);
+      sombra(c, 6, 3);
+      c.fillStyle = "#3C3F44"; c.fillRect(0, y - 26, W, 52); semSombra(c);
+      c.fillStyle = "#2F3237"; c.fillRect(0, y - 26, W, 3); c.fillRect(0, y + 23, W, 3);
+      c.fillStyle = "#F2F2F2"; for (let x = 0; x < W; x += 30) c.fillRect(x, y - 2, 16, 4);
+      c.fillStyle = "#6D6F74"; c.fillRect(cx - g - 12, y - 26, (g + 12) * 2, 52);   // tabuleiro da passagem
+      trilho(c, cx - g, y - 26, y + 26); trilho(c, cx + g, y - 26, y + 26);
       // Cruz de Santo André
-      const xs = cx + larg / 2 + 40;
-      c.strokeStyle = "#fff"; c.lineWidth = 5; c.beginPath(); c.moveTo(xs - 12, y - 46); c.lineTo(xs + 12, y - 30); c.moveTo(xs + 12, y - 46); c.lineTo(xs - 12, y - 30); c.stroke();
-      c.strokeStyle = "#E53935"; c.lineWidth = 2; c.stroke();
-      if (id === "pn_carro") { c.fillStyle = "#E53935"; arred(c, cx - 30, y - 14, 60, 28, 6); c.fill(); c.fillStyle = "#9FC3FF"; c.fillRect(cx + 4, y - 10, 14, 20); }
+      const xs = cx + g + 52;
+      poste(c, xs, y - 40, 40);
+      c.lineCap = "butt"; c.strokeStyle = "#fff"; c.lineWidth = 7;
+      c.beginPath(); c.moveTo(xs - 16, y - 58); c.lineTo(xs + 16, y - 38); c.moveTo(xs + 16, y - 58); c.lineTo(xs - 16, y - 38); c.stroke();
+      c.strokeStyle = "#E53935"; c.lineWidth = 3; c.stroke();
+      if (id === "pn_carro") carro(c, cx, y);
     }
   }
 }
