@@ -8,7 +8,8 @@
    `supabase/005_privacidade.sql` (aviso de privacidade e pedidos de dados) e
    `supabase/006_relatos_reconhecimento.sql` (relatos de segurança, retorno da gestão e mural) e
    `supabase/007_entrega_resgates.sql` (entrega dos resgates pela Staff e pela Gestão) e
-   `supabase/008_jogos.sql` (jogos de segurança).
+   `supabase/008_jogos.sql` (jogos de segurança) e
+   `supabase/009_indicadores.sql` (indicadores da Gestão e tema do risco nos relatos).
    Todos podem rodar de novo sem problema.
 2. **Ligar o site.** No GitHub, em *Settings → Pages*, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`, e salve.
    Em 1 ou 2 minutos o app fica em `https://nielsondlima.github.io/Marco-MRS/` (com letras maiúsculas, igual ao nome do repositório).
@@ -64,6 +65,8 @@
 | Staff ou Gestão | Fechar como *Resolvido* com a ação tomada e marcar o mural | Relato fecha e aparece no *Mural de reconhecimentos* |
 | Staff | *Validar missões* → *Validar e creditar* com retorno e mural marcados | Pessoa vê o retorno em *Início* e o destaque no mural |
 | Colegas | *Início → Mural* → 👏 | O número de aplausos sobe |
+| Gestão | *Painel → Indicadores* → trocar o período | Adesão, relatos, riscos e tempo até fechar só da própria coordenação, sem nomes |
+| Admin | *Painel → Indicadores* → escolher a coordenação | Os números mudam para a coordenação escolhida |
 | Todos | *Perfil* | Nível, missões concluídas e ranking da coordenação |
 
 ## 3. O que cada perfil pode fazer
@@ -78,5 +81,4 @@
 ## 4. Ainda não tem (próximos passos)
 
 - "Esqueci minha senha" pela tela de login.
-- Relatórios e exportação para a Gestão.
 - Notificações (aviso quando a missão é validada).

@@ -3,11 +3,13 @@ import { supabase } from "./supabase.js";
 import { S, carregarPerfil } from "./app.js";
 import { secEquipe } from "./equipe.js";
 import { secRelatos } from "./relatos.js";
+import { secIndicadores } from "./indicadores.js";
 import { secEntregas, contarEntregas } from "./entregas.js";
 import { h, fmt, quando, dataCurta, FREQ, PAPEIS, SITUACOES, aviso, erroAmigavel, abrirJanela, fecharJanela } from "./ui.js";
 
 const SECOES = {
   equipe: { nome: "Minha equipe", papeis: ["admin", "gestao", "staff"], tela: secEquipe },
+  indicadores: { nome: "Indicadores", papeis: ["admin", "gestao"], tela: secIndicadores },
   relatos: { nome: "Relatos", papeis: ["admin", "gestao", "staff"], tela: secRelatos },
   cadastros: { nome: "Cadastros", papeis: ["admin", "gestao", "staff"], tela: secCadastros },
   missoes: { nome: "Missões", papeis: ["admin", "gestao", "staff"], tela: secMissoes },
