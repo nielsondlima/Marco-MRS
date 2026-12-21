@@ -13,6 +13,7 @@ const SECOES = {
   quiz: { nome: "Quiz e pontos", papeis: ["admin", "gestao", "staff"], tela: secQuiz },
   loja: { nome: "Loja e resgates", papeis: ["admin"], tela: secLoja },
   listas: { nome: "Coordenações e cargos", papeis: ["admin"], tela: secListas },
+  privacidade: { nome: "Privacidade (LGPD)", papeis: ["admin"], tela: secPrivacidade },
 };
 let secao = null;
 
@@ -38,13 +39,14 @@ async function contadores() {
     return count || 0;
   };
   const p = S.perfil.papel;
-  const [cad, mis, val, res] = await Promise.all([
+  const [cad, mis, val, res, priv] = await Promise.all([
     n("perfis", { situacao: "aguardando_liberacao" }),
     p === "admin" ? n("missoes", { status: "aguardando_aprovacao" }) : 0,
     p === "admin" || p === "staff" ? n("missoes_concluidas", { status: "enviada" }) : 0,
     p === "admin" ? n("resgates", { status: "solicitado" }) : 0,
+    p === "admin" ? n("solicitacoes_privacidade", { status: "aberta" }) : 0,
   ]);
-  return { cadastros: cad, missoes: mis, validacao: val, loja: res };
+  return { cadastros: cad, missoes: mis, validacao: val, loja: res, privacidade: priv };
 }
 
 export async function telaPainel(main) {
@@ -442,3 +444,105 @@ function editarPergunta(p, todas, recarregar) {
 }
 
 export { carregarPerfil };
+
+// =============== Privacidade (LGPD) ===============
+const PEDIDOS = { acesso: "Informações sobre os dados", correcao: "Correção de dados", exclusao: "Exclusão de dados" };
+const PRAZO_FOTOS_DIAS = 90;  // prazo de guarda das fotos (o mesmo do aviso de privacidade)
+
+// Apaga arquivos do Storage em lotes
+async function apagarArquivos(caminhos) {
+  for (let i = 0; i < caminhos.length; i += 100) {
+    const { error } = await supabase.storage.from("evidencias").remove(caminhos.slice(i, i + 100));
+    if (error) throw error;
+  }
+}
+
+async function secPrivacidade(el, recarregar) {
+  const limite = new Date(Date.now() - PRAZO_FOTOS_DIAS * 864e5).toISOString();
+  const [ped, fotos, semAviso] = await Promise.all([
+    supabase.from("solicitacoes_privacidade").select("*, perfis!solicitacoes_privacidade_perfil_id_fkey(nome_completo, email, situacao, coordenacoes(nome))").order("criado_em", { ascending: false }).limit(100),
+    supabase.from("missoes_concluidas").select("id, evidencia_url").not("evidencia_url", "is", null).neq("status", "enviada").lt("validada_em", limite),
+    supabase.from("perfis").select("id", { count: "exact", head: true }).eq("situacao", "ativo").is("aviso_privacidade_em", null),
+  ]);
+  if (ped.error) throw ped.error;
+  const abertos = ped.data.filter(p => p.status === "aberta"), feitos = ped.data.filter(p => p.status !== "aberta");
+  const cartao = p => `<div><div class="row"><div><b>${h(PEDIDOS[p.tipo])}</b>
+      <div class="mut">${h(p.perfis?.nome_completo)} · ${h(p.perfis?.email)}${p.perfis?.coordenacoes?.nome ? ` · ${h(p.perfis.coordenacoes.nome)}` : ""}</div>
+      <div class="mut">Pedido em ${dataCurta(p.criado_em)}${p.status === "aberta" ? ` · responder até ${dataCurta(new Date(new Date(p.criado_em).getTime() + 15 * 864e5).toISOString())}` : ` · concluído em ${dataCurta(p.concluida_em)}`}</div></div>
+      <span class="tag ${p.status === "aberta" ? "p" : "c"}">${p.status === "aberta" ? "Aberto" : "Concluído"}</span></div>
+    ${p.mensagem ? `<div style="margin-top:6px">${h(p.mensagem)}</div>` : ""}
+    ${p.resposta ? `<div class="mut" style="margin-top:6px">Resposta: ${h(p.resposta)}</div>` : ""}
+    ${p.status === "aberta" ? `<div class="acoes">${p.tipo === "exclusao" && p.perfil_id !== S.user.id ? `<button class="peq perigo" data-excluir="${p.id}">Excluir os dados desta pessoa</button>` : ""}
+      <button class="peq sec" data-responder="${p.id}">Responder e concluir</button></div>` : ""}</div>`;
+  const nFotos = fotos.data?.length || 0;
+  el.innerHTML = `<div class="card"><h3>Pedidos sobre dados pessoais (${abertos.length})</h3>
+      <div class="mut">Pedidos de acesso, correção e exclusão feitos pelo app. O prazo de resposta é de 15 dias. Correções de coordenação e cargo são feitas em Cadastros → Editar perfil; correções de nome, e-mail ou nascimento, no Supabase.</div>
+      <div class="aviso" id="aviso-priv"></div><div class="lista">${abertos.map(cartao).join("") || '<div class="vazio">Nenhum pedido aberto.</div>'}</div></div>
+    <div class="card"><h3>Prazo de guarda das fotos</h3>
+      <div class="mut">As fotos de evidência são apagadas ${PRAZO_FOTOS_DIAS} dias depois da avaliação, como diz o aviso de privacidade. A missão e as Bitolinhas continuam no histórico.</div>
+      <div style="margin-top:8px"><b>${fmt(nFotos)}</b> ${nFotos === 1 ? "foto passou" : "fotos passaram"} do prazo.</div>
+      <div class="aviso" id="aviso-fotos"></div>
+      ${nFotos ? `<button class="peq" id="limpar-fotos" style="margin-top:10px">Apagar ${fmt(nFotos)} ${nFotos === 1 ? "foto" : "fotos"} agora</button>` : ""}</div>
+    <div class="card"><h3>Aviso de privacidade</h3>
+      <div class="mut">${semAviso.count ? `${fmt(semAviso.count)} ${semAviso.count === 1 ? "pessoa ativa ainda não confirmou" : "pessoas ativas ainda não confirmaram"} a leitura. Elas confirmam no próximo acesso.` : "Todas as pessoas ativas já confirmaram a leitura do aviso."}</div>
+      <div class="acoes"><a href="privacidade.html" target="_blank" rel="noopener" style="color:var(--blue);font-weight:600">Abrir o aviso de privacidade</a></div></div>
+    ${feitos.length ? `<div class="card"><h3>Pedidos concluídos</h3><div class="lista">${feitos.map(cartao).join("")}</div></div>` : ""}`;
+
+  on(el, "[data-responder]", "click", e => {
+    const p = ped.data.find(x => x.id == e.currentTarget.dataset.responder);
+    const j = abrirJanela(`<h3>Responder pedido</h3><div class="mut">${h(PEDIDOS[p.tipo])} · ${h(p.perfis?.nome_completo)}</div>
+      <label for="resp">Resposta (a pessoa vai ver no Perfil)</label><textarea id="resp" rows="3" placeholder="Ex.: dado corrigido conforme pedido."></textarea>
+      <div class="aviso" id="aviso-resp"></div><button id="ok" style="width:100%;margin-top:12px">Concluir pedido</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Voltar</button>`);
+    q(j, "#ok").addEventListener("click", async ev => {
+      const resposta = q(j, "#resp").value.trim();
+      if (!resposta) return aviso(q(j, "#aviso-resp"), "erro", "Escreva a resposta.");
+      ev.target.disabled = true;
+      const { error } = await supabase.from("solicitacoes_privacidade").update({ status: "concluida", resposta }).eq("id", p.id);
+      if (error) { ev.target.disabled = false; return aviso(q(j, "#aviso-resp"), "erro", erroAmigavel(error)); }
+      fecharJanela(); recarregar();
+    });
+  });
+
+  on(el, "[data-excluir]", "click", e => {
+    const p = ped.data.find(x => x.id == e.currentTarget.dataset.excluir);
+    const j = abrirJanela(`<h3>Excluir os dados de ${h(p.perfis?.nome_completo)}</h3>
+      <div class="mut">Apaga nome, e-mail, data de nascimento, descrições e fotos das missões, e encerra o acesso. As Bitolinhas e o histórico ficam sem identificação, para os totais da coordenação não mudarem. Não dá para desfazer.</div>
+      <label for="conf">Para confirmar, digite EXCLUIR</label><input id="conf" autocomplete="off">
+      <div class="aviso" id="aviso-exc"></div><button id="ok" class="perigo" style="width:100%;margin-top:12px">Excluir dados</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Voltar</button>`);
+    q(j, "#ok").addEventListener("click", async ev => {
+      const av = q(j, "#aviso-exc");
+      if (q(j, "#conf").value.trim().toUpperCase() !== "EXCLUIR") return aviso(av, "erro", "Digite EXCLUIR para confirmar.");
+      ev.target.disabled = true; ev.target.textContent = "Excluindo...";
+      try {
+        // 1. Fotos: as ligadas às missões e qualquer outra na pasta da pessoa
+        const [{ data: env }, { data: pasta }] = await Promise.all([
+          supabase.from("missoes_concluidas").select("evidencia_url").eq("colaborador_id", p.perfil_id).not("evidencia_url", "is", null),
+          supabase.storage.from("evidencias").list(p.perfil_id, { limit: 1000 }),
+        ]);
+        const caminhos = [...new Set([...(env || []).map(x => x.evidencia_url), ...(pasta || []).map(f => `${p.perfil_id}/${f.name}`)])];
+        if (caminhos.length) await apagarArquivos(caminhos);
+        // 2. Cadastro, textos e login
+        const { error } = await supabase.rpc("excluir_dados_pessoais", { p_perfil: p.perfil_id });
+        if (error) throw error;
+        await supabase.from("solicitacoes_privacidade").update({ status: "concluida", resposta: "Dados excluídos." }).eq("id", p.id);
+        fecharJanela(); recarregar();
+      } catch (err) {
+        ev.target.disabled = false; ev.target.textContent = "Excluir dados";
+        aviso(av, "erro", erroAmigavel(err));
+      }
+    });
+  });
+
+  q(el, "#limpar-fotos")?.addEventListener("click", async e => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = "Apagando...";
+    try {
+      await apagarArquivos(fotos.data.map(f => f.evidencia_url));
+      const { error } = await supabase.rpc("limpar_evidencias", { p_ids: fotos.data.map(f => f.id) });
+      if (error) throw error;
+      recarregar();
+    } catch (err) {
+      b.disabled = false; b.textContent = "Tentar de novo";
+      aviso(q(el, "#aviso-fotos"), "erro", erroAmigavel(err));
+    }
+  });
+}

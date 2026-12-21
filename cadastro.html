@@ -28,13 +28,22 @@
     <ul class="regras" id="regras" aria-live="polite"></ul>
     <label for="senha2">Repita a senha</label>
     <input id="senha2" type="password" autocomplete="new-password" required>
+    <div class="privacidade">
+      <b>Como usamos os seus dados</b>
+      <p>O Marco usa o seu nome, e-mail, data de nascimento, coordenação e cargo para criar o seu acesso, e as suas missões,
+        fotos e Bitolinhas para o programa de segurança. No ranking da coordenação aparecem só o seu primeiro nome e a inicial
+        do sobrenome. Você pode pedir correção ou exclusão dos dados a qualquer momento.</p>
+      <a href="privacidade.html" target="_blank" rel="noopener">Ler o aviso de privacidade completo</a>
+    </div>
+    <label class="ciente"><input id="ciente" type="checkbox" required> Li o aviso de privacidade e entendi como os meus dados são usados.</label>
     <button id="enviar" type="submit">Criar cadastro</button>
     <div class="aviso" id="aviso" role="status"></div>
   </form>
   <p class="rodape">Já tem cadastro? <a href="login.html">Entrar</a></p>
+  <p class="rodape" style="margin-top:8px;font-size:14px"><a href="privacidade.html">Aviso de privacidade</a></p>
 </div></main>
 <script type="module">
-import { supabase, montarRegras, atualizarRegras, mostrarAviso } from "./js/supabase.js";
+import { supabase, AVISO_VERSAO, montarRegras, atualizarRegras, mostrarAviso } from "./js/supabase.js";
 const $ = id => document.getElementById(id);
 const regras = $("regras"), aviso = $("aviso");
 montarRegras(regras);
@@ -65,6 +74,7 @@ $("form").addEventListener("submit", async e => {
   if (!$("email").checkValidity() || !$("email").value) return mostrarAviso(aviso, "erro", "Informe um e-mail válido.");
   if (!atualizarRegras(regras, senha)) return mostrarAviso(aviso, "erro", "A senha ainda não atende a todas as regras.");
   if (senha !== $("senha2").value) return mostrarAviso(aviso, "erro", "As duas senhas não são iguais.");
+  if (!$("ciente").checked) return mostrarAviso(aviso, "erro", "Leia o aviso de privacidade e marque que está ciente.");
 
   $("enviar").disabled = true;
   const { data, error } = await supabase.auth.signUp({
@@ -77,6 +87,7 @@ $("form").addEventListener("submit", async e => {
         data_nascimento: $("nascimento").value,
         coordenacao_id: $("coordenacao").value,
         cargo_id: $("cargo").value,
+        aviso_privacidade_versao: AVISO_VERSAO,
       },
     },
   });

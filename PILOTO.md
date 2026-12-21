@@ -4,7 +4,8 @@
 
 1. **Rodar os ajustes do banco.** No Supabase, abra *SQL Editor*, clique em *New query*, cole todo o conteúdo de
    `supabase/002_piloto.sql` e clique em *Run*. Deve aparecer "Success". Depois faça o mesmo com
-   `supabase/003_cargo_equipe.sql` e, por último, `supabase/004_pontos_automaticos.sql` (check-in, quiz e jogo).
+   `supabase/003_cargo_equipe.sql`, `supabase/004_pontos_automaticos.sql` (check-in, quiz e jogo) e, por último,
+   `supabase/005_privacidade.sql` (aviso de privacidade e pedidos de dados).
    Todos podem rodar de novo sem problema.
 2. **Ligar o site.** No GitHub, em *Settings → Pages*, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`, e salve.
    Em 1 ou 2 minutos o app fica em `https://nielsondlima.github.io/Marco-MRS/` (com letras maiúsculas, igual ao nome do repositório).
@@ -24,6 +25,14 @@
    ninguém chega à loja. Vale baixar os custos ou usar mais "Boa prática" para o teste.
 8. **Staff e Gestão da sede.** Depois que eles se cadastrarem, libere e mude o perfil em *Painel → Cadastros → Editar perfil*,
    escolhendo a coordenação certa: Gestão e Staff só enxergam a coordenação escolhida ali.
+
+9. **Privacidade (LGPD).** Leve ao compliance o aviso de privacidade (`privacidade.html`) e confira com eles os prazos
+   de guarda (fotos: 90 dias depois da avaliação; demais dados: até 6 meses depois do fim da participação). Se mudarem,
+   ajuste o texto do aviso, `PRAZO_FOTOS_DIAS` em `js/painel.js` e troque `AVISO_VERSAO` em `js/supabase.js`.
+   Veja também a região do servidor em *Supabase → Project Settings → General*: se não for São Paulo (`sa-east-1`),
+   avise o compliance, porque conta como transferência internacional de dados.
+10. **Rotina do Admin.** Uma vez por mês, abra *Painel → Privacidade (LGPD)*: responda os pedidos (prazo de 15 dias)
+   e apague as fotos que passaram do prazo.
 
 ## 2. Roteiro de teste no dia
 

@@ -1,5 +1,5 @@
 // Marco MRS: app principal (só abre com login e acesso liberado)
-import { supabase } from "./supabase.js";
+import { supabase, AVISO_VERSAO } from "./supabase.js";
 import { $, h, PAPEIS } from "./ui.js";
 import { telaInicio, telaMissoes, telaCarteira, telaPerfil } from "./colaborador.js";
 import { telaLoja } from "./loja.js";
@@ -69,6 +69,31 @@ function bloqueio(titulo, texto) {
   $("#sair").addEventListener("click", sair);
 }
 
+// Quem se cadastrou antes do aviso (ou quando o aviso muda) confirma a leitura antes de entrar
+function pedirCienciaAviso(perfil) {
+  return new Promise(resolve => {
+    $("#root").innerHTML = `<div class="bloqueio"><div class="card" style="text-align:left"><div style="display:flex;justify-content:center;gap:12px;align-items:center;margin-bottom:14px">${logo}<span class="sep" style="width:1px;height:26px;background:var(--line)"></span>${marco}</div>
+      <h3>${perfil.aviso_privacidade_versao ? "O aviso de privacidade mudou" : "Aviso de privacidade"}</h3>
+      <p class="mut">O Marco usa o seu nome, e-mail, data de nascimento, coordenação e cargo para o seu acesso, e as suas missões, fotos e Bitolinhas para o programa de segurança.
+        No ranking da coordenação aparecem só o seu primeiro nome e a inicial do sobrenome. Você pode pedir correção ou exclusão dos dados em Perfil → Privacidade.</p>
+      <p><a href="privacidade.html" target="_blank" rel="noopener" style="color:var(--blue)">Ler o aviso completo</a></p>
+      <label class="chk"><input type="checkbox" id="ciente"> Li o aviso e entendi como os meus dados são usados.</label>
+      <div class="aviso" id="aviso-ciente"></div>
+      <button id="aceitar" style="width:100%;margin-top:12px">Continuar</button>
+      <button class="sec" id="sair" style="width:100%;margin-top:8px">Sair</button></div></div>`;
+    $("#sair").addEventListener("click", () => { resolve(false); sair(); });
+    $("#aceitar").addEventListener("click", async e => {
+      const av = $("#aviso-ciente");
+      if (!$("#ciente").checked) { av.className = "aviso erro"; av.textContent = "Marque que leu o aviso para continuar."; return; }
+      e.target.disabled = true;
+      const { error } = await supabase.rpc("registrar_aviso_privacidade", { p_versao: AVISO_VERSAO });
+      if (error) { e.target.disabled = false; av.className = "aviso erro"; av.textContent = "Não foi possível registrar: " + error.message; return; }
+      perfil.aviso_privacidade_versao = AVISO_VERSAO;
+      resolve(true);
+    });
+  });
+}
+
 export async function carregarPerfil() {
   const { data, error } = await supabase.from("perfis")
     .select("*, coordenacoes(nome), cargos(nome)").eq("id", S.user.id).single();
@@ -84,6 +109,11 @@ async function iniciar() {
   let perfil;
   try { perfil = await carregarPerfil(); }
   catch { return bloqueio("Perfil não encontrado", "Não encontramos o seu cadastro. Fale com a sua coordenação."); }
+  // (a coluna só existe depois de rodar supabase/005_privacidade.sql)
+  if ("aviso_privacidade_versao" in perfil && perfil.aviso_privacidade_versao !== AVISO_VERSAO) {
+    const ok = await pedirCienciaAviso(perfil);
+    if (!ok) return;
+  }
   if (perfil.situacao === "aguardando_liberacao")
     return bloqueio(`Olá, ${perfil.nome_completo.split(" ")[0]}!`, "Seu cadastro foi recebido e está aguardando a liberação da sua coordenação. Assim que for liberado, é só entrar de novo.");
   if (perfil.situacao === "inativo")

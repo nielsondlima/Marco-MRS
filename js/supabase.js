@@ -7,6 +7,10 @@ export const supabase = createClient(
   "sb_publishable_Zjz2m_z57ddp2o1YuDjDxQ_5ojnZmsB"
 );
 
+// Versão do aviso de privacidade (privacidade.html). Ao mudar o texto do aviso, troque a versão:
+// todos verão o aviso de novo no próximo acesso.
+export const AVISO_VERSAO = "2026-12";
+
 // Mesma regra de senha configurada no Supabase Auth
 export const REGRAS_SENHA = [
   { id: "tamanho", texto: "No mínimo 8 caracteres", teste: s => s.length >= 8 },
