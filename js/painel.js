@@ -1,9 +1,11 @@
 // Painel de gestão: o que aparece depende do perfil (Admin, Gestão ou Staff)
 import { supabase } from "./supabase.js";
 import { S, carregarPerfil } from "./app.js";
+import { secEquipe } from "./equipe.js";
 import { h, fmt, quando, dataCurta, FREQ, PAPEIS, SITUACOES, aviso, erroAmigavel, abrirJanela, fecharJanela } from "./ui.js";
 
 const SECOES = {
+  equipe: { nome: "Minha equipe", papeis: ["admin", "gestao", "staff"], tela: secEquipe },
   cadastros: { nome: "Cadastros", papeis: ["admin", "gestao", "staff"], tela: secCadastros },
   missoes: { nome: "Missões", papeis: ["admin", "gestao", "staff"], tela: secMissoes },
   validacao: { nome: "Validar missões", papeis: ["admin", "staff"], tela: secValidacao },
@@ -45,9 +47,12 @@ async function contadores() {
 }
 
 export async function telaPainel(main) {
-  const disp = Object.entries(SECOES).filter(([, s]) => s.papeis.includes(S.perfil.papel));
+  const disp = Object.entries(SECOES).filter(([k, s]) => s.papeis.includes(S.perfil.papel)
+    // Staff só vê o painel da equipe se o Admin liberou "Staff pode ver os pontos da coordenação"
+    && !(k === "equipe" && S.perfil.papel === "staff" && !S.perfil.staff_ve_relatorio));
   if (!secao || !disp.some(([k]) => k === secao)) secao = disp[0][0];
   const cont = await contadores().catch(() => ({}));
+  if (ehAdmin()) SECOES.equipe.nome = "Visão geral";
   main.innerHTML = `<h2>Painel ${h(PAPEIS[S.perfil.papel])}</h2>
     <div class="mut" style="margin-bottom:8px">${ehAdmin() ? "Você vê todas as coordenações." : `Coordenação: ${h(S.perfil.coordenacoes?.nome || "")}`}</div>
     <div class="chips">${disp.map(([k, s]) => `<button data-sec="${k}" class="${secao === k ? "on" : ""}">${s.nome}${cont[k] ? `<span class="contador">${cont[k]}</span>` : ""}</button>`).join("")}</div>
@@ -102,7 +107,7 @@ function editarPerfil(p, ls, recarregar) {
     <label for="e-papel">Perfil</label><select id="e-papel">${opt(papeis.map(x => [x, PAPEIS[x]]), p.papel)}</select>
     <div class="mut" style="margin-top:6px">Ao virar Staff, Gestão ou Admin, o cargo é retirado e a pessoa sai do ranking dos colaboradores. Colaborador faz missões · Staff valida missões e libera cadastros · Gestão libera, promove a Staff e dá pontos por boa prática · Admin controla tudo.</div>
     <label for="e-sit">Situação</label><select id="e-sit">${opt(Object.entries(SITUACOES), p.situacao)}</select>
-    ${meu === "admin" ? `<label for="e-coord">Coordenação</label><select id="e-coord">${opt(ls.coordenacoes.map(c => [c.id, c.nome]), p.coordenacao_id)}</select>
+    ${meu === "admin" ? `<label for="e-coord">Coordenação</label><select id="e-coord">${opt(ls.coordenacoes.map(c => [c.id, c.nome]), p.coordenacao_id)}</select><div class="mut" style="margin-top:6px">Gestão e Staff só enxergam a coordenação escolhida aqui.</div>
       <div id="bloco-cargo"><label for="e-cargo">Cargo</label><select id="e-cargo"><option value="">Escolha...</option>${opt(ls.cargos.map(c => [c.id, c.nome]), p.cargo_id)}</select></div>
       <label class="chk"><input type="checkbox" id="e-rel" ${p.staff_ve_relatorio ? "checked" : ""}> Staff pode ver os pontos da coordenação</label>` : ""}
     <div class="aviso" id="aviso-ed"></div>
