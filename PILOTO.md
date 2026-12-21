@@ -6,10 +6,10 @@
    `supabase/002_piloto.sql` e clique em *Run*. Deve aparecer "Success". Depois faça o mesmo com
    `supabase/003_cargo_equipe.sql`. Os dois podem rodar de novo sem problema.
 2. **Ligar o site.** No GitHub, em *Settings → Pages*, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`, e salve.
-   Em 1 ou 2 minutos o app fica em `https://nielsondlima.github.io/marco-mrs/`.
+   Em 1 ou 2 minutos o app fica em `https://nielsondlima.github.io/Marco-MRS/` (com letras maiúsculas, igual ao nome do repositório).
 3. **Endereço do site no Supabase.** Em *Authentication → URL Configuration*:
-   *Site URL* = `https://nielsondlima.github.io/marco-mrs/` e, em *Redirect URLs*, adicione
-   `https://nielsondlima.github.io/marco-mrs/login.html`.
+   *Site URL* = `https://nielsondlima.github.io/Marco-MRS/` e, em *Redirect URLs*, adicione
+   `https://nielsondlima.github.io/Marco-MRS/login.html`.
 4. **Confirmação de e-mail (recomendado desligar no piloto).** O envio de e-mails padrão do Supabase só manda poucos
    e-mails por hora, e no dia do piloto muita gente vai se cadastrar ao mesmo tempo. Como a coordenação já libera cada
    cadastro no painel, dá para desligar: *Authentication → Sign In / Providers → Email → Confirm email* desligado.
