@@ -86,3 +86,29 @@ button.alt.escolhida{border-color:var(--blue)}button.alt.certa{border-color:var(
 button.aplauso{flex:none;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);padding:6px 10px;font-size:14px;border-radius:99px}
 button.aplauso.on{background:var(--amarelo-claro);border-color:var(--sig);color:#00163D}
 .tl div div{margin:0}.tl div div:before{display:none}
+.radio{background:var(--bg);border-left:5px solid var(--sig);border-radius:12px;padding:10px 12px;margin-top:10px}
+.pontos-ver{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.pontos-ver button{flex:1;white-space:nowrap}.pontos-ver button.on{border-color:#00906C;color:#00906C}
+.lupa{background:var(--bg);border-radius:14px;padding:8px;margin-bottom:10px}.lupa canvas{display:block;width:100%;height:130px;border-radius:10px}.lupa .mut{margin-top:6px}
+.jogo-acoes button span{font-size:15px}.jogo-acoes button[data-acao="confirmar"]{background:#00906C;color:#fff}.jogo-acoes button[data-acao="inverter"]{background:#FFD60A}.jogo-acoes button[data-acao="travar"]{background:var(--navy);color:#fff}.jogo-acoes button[data-acao="parar"]{background:#C62828;color:#fff}
+.jogo-acoes button{font-size:15px}
+.jogo-tela canvas{height:min(40vh,300px)}
+/* ===== Jogos de segurança ===== */
+.tarefas{grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.tarefas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.jogos{margin-top:14px}.jogos .row{flex-wrap:wrap}.jogos-lista{display:grid;gap:10px;margin-top:8px}@media(min-width:900px){.jogos-lista{grid-template-columns:repeat(3,minmax(0,1fr))}}
+button.jogo-card{display:flex;align-items:center;gap:12px;text-align:left;padding:14px;border-radius:16px;color:#fff;position:relative;overflow:hidden;min-height:76px;box-shadow:0 6px 16px rgba(0,22,61,.18)}
+button.jogo-card:after{content:"";position:absolute;right:-18px;bottom:-22px;width:90px;height:90px;background:url(../img/grafismo.svg) no-repeat center/contain;opacity:.16;pointer-events:none}
+.jogo-card.j0{background:linear-gradient(135deg,#00245E,#004EBD)}.jogo-card.j1{background:linear-gradient(135deg,#00163D,#216CD8)}.jogo-card.j2{background:linear-gradient(135deg,#0B3A5C,#00906C)}
+.jogo-ic{font-size:30px;width:48px;height:48px;display:grid;place-items:center;background:rgba(255,255,255,.14);border-radius:14px;flex:none}
+.jogo-tx{flex:1;min-width:0;display:flex;flex-direction:column}.jogo-tx b{font:700 16px "Wix Madefor Display",Arial,sans-serif}.jogo-tx small{color:#C9D7EE;font-weight:600;font-size:12px}
+.jogo-st{flex:none;background:var(--sig);color:#00163D;border-radius:99px;padding:6px 12px;font-size:13px;font-weight:800}.jogo-st.feito{background:rgba(255,255,255,.2);color:#fff}
+.jogo-capa{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#00163D,#004EBD);color:#fff;border-radius:18px;padding:16px;margin:8px 0 12px;position:relative;overflow:hidden}
+.jogo-capa:after{content:"";position:absolute;right:-10px;top:-10px;width:110px;height:110px;background:url(../img/grafismo.svg) no-repeat center/contain;opacity:.18}
+.jogo-capa-ic{font-size:36px;width:60px;height:60px;display:grid;place-items:center;background:rgba(255,255,255,.14);border-radius:16px;flex:none}.jogo-capa h3{color:#fff;font-size:22px}.jogo-capa-sub{color:var(--sig);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.jogo-tela{box-shadow:0 8px 22px rgba(0,22,61,.25)}
+.jogo-acoes button{box-shadow:0 4px 0 rgba(0,0,0,.18);transition:transform .08s}.jogo-acoes button:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.18)}
+.jogo-acoes.tres{grid-template-columns:repeat(3,minmax(0,1fr))}.jogo-acoes.tres button{flex-direction:column;gap:2px;padding:12px 4px}
+.jogo-acoes button[data-acao="confere"]{background:#00906C;color:#fff}.jogo-acoes button[data-acao="diverge"]{background:#C62828;color:#fff}.jogo-acoes button[data-acao="ilegivel"]{background:#FFD60A;color:#00163D}
+.num{font:700 18px "Courier New",monospace;letter-spacing:.03em}.num .dif{color:#C62828;background:#FDECEC;border-radius:3px;padding:0 1px}
+.radio{display:flex;flex-direction:column;gap:2px;background:linear-gradient(90deg,#FFF8B7,#FFFDE8);color:#00163D;border-left:6px solid #00245E;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:15px}.radio .mut{color:#4A5A75;font-size:12px}
+.chamada{backdrop-filter:blur(4px);box-shadow:0 6px 18px rgba(0,0,0,.25);font-size:15px}
+.jogo-tela.baixa canvas{height:min(30vh,220px)}

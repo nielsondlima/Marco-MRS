@@ -1,12 +1,34 @@
-// Bitolinhas automáticas: check-in diário, quiz de segurança e jogo (sem aprovação da gestão)
+// Bitolinhas automáticas: check-in diário, quiz de segurança e jogos (sem aprovação da gestão)
 import { supabase } from "./supabase.js";
 import { h, fmt, hojeBR, erroAmigavel, abrirJanela, aviso } from "./ui.js";
-import { abrirJogo } from "./jogo.js";
+import * as circulacao from "./jogo-circulacao.js";
+import * as amv from "./jogo-amv.js";
+import * as vagoes from "./jogo-vagoes.js";
+
+// Jogos de segurança: cada um vale Bitolinhas na 1ª partida do dia (dentro do teto diário)
+const JOGOS = [
+  { mod: circulacao, ic: "🚦", tema: "Circulação de trem" },
+  { mod: amv, ic: "🔀", tema: "Shisa Kanko na rota de AMV" },
+  { mod: vagoes, ic: "🚃", tema: "Conferência de vagões pelo rádio" },
+];
+// Se o banco ainda não tiver o 008, "jogos_hoje" não vem e vale o "jogo_hoje" antigo (uma partida por dia no total)
+const jogouHoje = (d, id) => Array.isArray(d.jogos_hoje) ? d.jogos_hoje.includes(id) : !!d.jogo_hoje;
+function blocoJogos(d, ganha) {
+  return `<div class="jogos"><div class="row"><b>Jogos de segurança</b><span class="mut">${ganha ? `até +${fmt(d.jogo_pontos_max)} cada, na 1ª partida do dia` : "treino livre"}</span></div>
+    <div class="jogos-lista">${JOGOS.map((j, i) => {
+      const feito = ganha && jogouHoje(d, j.mod.JOGO_ID);
+      return `<button class="jogo-card j${i}" data-jogo="${i}"><span class="jogo-ic">${j.ic}</span><span class="jogo-tx"><b>${j.mod.JOGO_NOME}</b><small>${j.tema}</small></span>
+        <span class="jogo-st ${feito ? "feito" : ""}">${!ganha ? "Treinar" : feito ? "✓ Hoje" : "Jogar"}</span></button>`;
+    }).join("")}</div></div>`;
+}
+function ligarJogos(el, aoMudar, ganha) {
+  el.querySelectorAll("[data-jogo]").forEach(b => b.addEventListener("click", () => JOGOS[+b.dataset.jogo].mod.abrirJogo(ganha ? aoMudar : () => {}, ganha)));
+}
 
 // Compromisso do dia, mostrado no check-in (um por dia, em rodízio)
 const COMPROMISSOS = [
   "Hoje eu paro a atividade sempre que perceber um risco.",
-  "Hoje eu aponto e falo: confirmo cada sinal antes de agir.",
+  "Hoje eu aponto e falo: confiro a rota do AMV antes de liberar a manobra.",
   "Hoje eu nunca atravesso entre vagões parados.",
   "Hoje eu cuido de mim e dos meus colegas.",
   "Hoje eu confiro o meu EPI antes de começar.",
@@ -37,15 +59,14 @@ export async function cardDiario(el, aoMudar) {
   const quizFeito = d.quiz_total > 0 && d.quiz_respondidas >= d.quiz_total;
   if (d.ganha === false) {
     // Staff, Gestão e Admin não ganham Bitolinhas: podem conhecer o quiz e o jogo como treino
-    el.innerHTML = `<div class="card diario"><h3>Quiz e jogo da operação</h3>
-      <div class="mut">Só a operação (perfil Colaborador) ganha Bitolinhas. Você pode responder o quiz e jogar para conhecer, como treino.</div>
+    el.innerHTML = `<div class="card diario"><h3>Quiz e jogos da operação</h3>
+      <div class="mut">Só a operação (perfil Colaborador) ganha Bitolinhas. Você pode responder o quiz e jogar os jogos para conhecer, como treino.</div>
       <div class="tarefas">
         <div class="tarefa"><div class="ic">🧠</div><div class="tx"><b>Quiz de segurança</b><div class="mut">${d.quiz_total ? `${d.quiz_respondidas} de ${d.quiz_total} respondidas hoje` : "Sem perguntas cadastradas ainda."}</div></div>
           ${d.quiz_total ? `<button class="peq sec" id="btn-quiz">${quizFeito ? "Ver respostas" : "Responder"}</button>` : ""}</div>
-        <div class="tarefa"><div class="ic">🚦</div><div class="tx"><b>Jogo Olho na Via</b><div class="mut">Treino livre</div></div><button class="peq sec" id="btn-jogo">Treinar</button></div>
-      </div></div>`;
+      </div>${blocoJogos(d, false)}</div>`;
     el.querySelector("#btn-quiz")?.addEventListener("click", () => abrirQuiz(aoMudar, false));
-    el.querySelector("#btn-jogo")?.addEventListener("click", () => abrirJogo(() => {}, false));
+    ligarJogos(el, aoMudar, false);
     return;
   }
   el.innerHTML = `<div class="card diario">
@@ -61,13 +82,10 @@ export async function cardDiario(el, aoMudar) {
       <div class="tarefa"><div class="ic">🧠</div><div class="tx"><b>Quiz de segurança</b>
           <div class="mut">${d.quiz_total ? `${d.quiz_respondidas} de ${d.quiz_total} respondidas · +${fmt(d.quiz_pontos_acerto)} por acerto` : "Sem perguntas cadastradas ainda."}</div></div>
         ${d.quiz_total ? (quizFeito ? '<button class="peq sec" id="btn-quiz">Ver respostas</button>' : '<button class="peq" id="btn-quiz">Responder</button>') : ""}</div>
-      <div class="tarefa"><div class="ic">🚦</div><div class="tx"><b>Jogo Olho na Via</b>
-          <div class="mut">${d.jogo_hoje ? "Partida de hoje feita. Jogue de novo para treinar." : `A 1ª partida do dia vale até +${fmt(d.jogo_pontos_max)}`}</div></div>
-        <button class="peq ${d.jogo_hoje ? "sec" : ""}" id="btn-jogo">${d.jogo_hoje ? "Treinar" : "Jogar"}</button></div>
-    </div></div>`;
+    </div>${blocoJogos(d, true)}</div>`;
   el.querySelector("#btn-checkin")?.addEventListener("click", e => fazerCheckin(e.currentTarget, d, aoMudar));
   el.querySelector("#btn-quiz")?.addEventListener("click", () => abrirQuiz(aoMudar));
-  el.querySelector("#btn-jogo")?.addEventListener("click", () => abrirJogo(aoMudar));
+  ligarJogos(el, aoMudar, true);
 }
 
 async function fazerCheckin(btn, d, aoMudar) {

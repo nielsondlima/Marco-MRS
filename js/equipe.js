@@ -177,7 +177,7 @@ export async function secEquipe(el) {
         { nome: "Quiz", linhas: [["Dia", "Nome", "Cargo", "Coordenação", "Tema", "Pergunta", "Acertou", "Bitolinhas"],
           ...respostas.map(r => [dia(r.dia), ...quem(r.colaborador_id), r.quiz_perguntas?.tema || "", r.quiz_perguntas?.pergunta || "", r.acertou, r.pontos])] },
         { nome: "Jogo", linhas: [["Dia", "Nome", "Cargo", "Coordenação", "Jogo", "Acertos", "Total", "Bitolinhas"],
-          ...partidas.map(j => [dia(j.dia), ...quem(j.colaborador_id), j.jogo === "olho-na-via" ? "Olho na Via" : j.jogo, j.acertos, j.total, j.pontos])] },
+          ...partidas.map(j => [dia(j.dia), ...quem(j.colaborador_id), ({ "olho-na-via": "Olho na Via", "rota-certa-amv": "Rota Certa no AMV", "confere-vagao": "Confere Vagão" }[j.jogo] || j.jogo), j.acertos, j.total, j.pontos])] },
       ] : []),
     ];
     const slug = recorte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
