@@ -101,7 +101,9 @@ function abrirMissao(m) {
   const passos = ["Disponível", "Enviada", "Avaliada", "Creditada"];
   const nPasso = sit === "disponivel" ? 0 : sit === "enviada" ? 1 : 3;
   let corpo;
-  if (sit === "disponivel") {
+  if (S.perfil.papel !== "colaborador") {
+    corpo = `<div class="aviso info" style="display:block">Só a operação (perfil Colaborador) envia missões e ganha Bitolinhas.</div>`;
+  } else if (sit === "disponivel") {
     corpo = `${m.recusada ? `<div class="aviso erro" style="display:block">Seu último envio foi recusado${m.recusada.motivo_recusa ? `: ${h(m.recusada.motivo_recusa)}` : "."} Você pode enviar de novo.</div>` : ""}
       <label for="foto">Foto da evidência${m.exige_evidencia ? " (obrigatória)" : " (opcional)"}</label>
       <input id="foto" type="file" accept="image/*" capture="environment">

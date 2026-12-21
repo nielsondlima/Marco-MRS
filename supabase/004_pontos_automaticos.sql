@@ -1,5 +1,6 @@
 -- Marco MRS: Bitolinhas automáticas (check-in diário, quiz de segurança e jogo)
 -- Rodar UMA vez no SQL Editor do Supabase, depois do 003_cargo_equipe.sql. Pode rodar de novo sem problema.
+-- Também deixa as Bitolinhas só para a operação (perfil Colaborador): Staff, Gestão e Admin não ganham.
 -- Nada disso precisa de aprovação: o banco confere as regras e credita na hora,
 -- sempre respeitando um teto diário de Bitolinhas automáticas (as missões validadas continuam valendo mais).
 
@@ -8,7 +9,36 @@ alter type public.origem_ponto add value if not exists 'checkin';
 alter type public.origem_ponto add value if not exists 'quiz';
 alter type public.origem_ponto add value if not exists 'jogo';
 
--- ============ 2. Regras (o Admin muda pelo painel) ============
+-- ============ 2. Só a operação ganha Bitolinhas ============
+-- Bitolinhas (missões, boa prática, check-in, quiz e jogo) só para quem tem o perfil Colaborador.
+-- Staff, Gestão e Admin não ganham. Lançamentos de resgate (e devolução de resgate cancelado) continuam valendo.
+create or replace function public.pontos_so_operacao() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.origem::text <> 'resgate' and not exists (
+       select 1 from public.perfis where id = new.colaborador_id and papel = 'colaborador') then
+    raise exception 'Só a operação (perfil Colaborador) ganha Bitolinhas.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists pontos_so_operacao on public.pontos;
+create trigger pontos_so_operacao before insert on public.pontos
+  for each row execute function public.pontos_so_operacao();
+
+-- Missões: só a operação envia (Staff, Gestão e Admin não concluem missões)
+create or replace function public.conclusao_so_operacao() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if public.meu_papel() is distinct from 'colaborador' then
+    raise exception 'Só a operação (perfil Colaborador) envia missões e ganha Bitolinhas.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists conclusao_so_operacao on public.missoes_concluidas;
+create trigger conclusao_so_operacao before insert on public.missoes_concluidas
+  for each row execute function public.conclusao_so_operacao();
+
+-- ============ 2b. Regras (o Admin muda pelo painel) ============
 create table if not exists public.config_automaticos (
   id                  smallint primary key default 1 check (id = 1),
   teto_diario         int not null default 50 check (teto_diario >= 0),   -- máximo de Bitolinhas automáticas por dia
@@ -121,7 +151,7 @@ create or replace function public.creditar_automatico(p_qtd int, p_origem text, 
 language plpgsql security definer set search_path = public as $$
 declare v_teto int; v_hoje int; v_cred int;
 begin
-  if p_qtd <= 0 then return 0; end if;
+  if p_qtd <= 0 or public.meu_papel() is distinct from 'colaborador' then return 0; end if;
   perform 1 from public.perfis where id = auth.uid() for update;  -- evita dois créditos ao mesmo tempo
   select teto_diario into v_teto from public.config_automaticos where id = 1;
   select coalesce(sum(quantidade), 0) into v_hoje from public.pontos
@@ -154,6 +184,7 @@ begin
   select coalesce(json_agg(d.dia order by d.dia), '[]') into v_semana from public.checkins d
    where d.colaborador_id = auth.uid() and d.dia > public.hoje() - 7;
   return json_build_object(
+    'ganha', meu_papel() = 'colaborador',
     'checkin_hoje', v_hoje_ck, 'sequencia', coalesce(v_seq, 0), 'dias_checkin', v_semana,
     'auto_hoje', v_auto, 'teto', c.teto_diario,
     'quiz_respondidas', v_quiz, 'quiz_total', least(c.quiz_perguntas_dia, (select count(*) from public.quiz_perguntas where ativo)),
@@ -168,6 +199,7 @@ language plpgsql security definer set search_path = public as $$
 declare c public.config_automaticos; v_seq int; v_qtd int; v_cred int; v_bonus boolean;
 begin
   if meu_papel() is null then raise exception 'Acesso não liberado.'; end if;
+  if meu_papel() <> 'colaborador' then raise exception 'O check-in é só para a operação (perfil Colaborador).'; end if;
   perform 1 from public.perfis where id = auth.uid() for update;
   if exists (select 1 from public.checkins where colaborador_id = auth.uid() and dia = public.hoje()) then
     raise exception 'Você já fez o check-in hoje. Volte amanhã!';

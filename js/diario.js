@@ -35,6 +35,19 @@ export async function cardDiario(el, aoMudar) {
   const bonusHoje = d.checkin_hoje && d.sequencia > 0 && d.sequencia % 7 === 0;
   const pct = d.teto ? Math.min(100, Math.round((d.auto_hoje / d.teto) * 100)) : 0;
   const quizFeito = d.quiz_total > 0 && d.quiz_respondidas >= d.quiz_total;
+  if (d.ganha === false) {
+    // Staff, Gestão e Admin não ganham Bitolinhas: podem conhecer o quiz e o jogo como treino
+    el.innerHTML = `<div class="card diario"><h3>Quiz e jogo da operação</h3>
+      <div class="mut">Só a operação (perfil Colaborador) ganha Bitolinhas. Você pode responder o quiz e jogar para conhecer, como treino.</div>
+      <div class="tarefas">
+        <div class="tarefa"><div class="ic">🧠</div><div class="tx"><b>Quiz de segurança</b><div class="mut">${d.quiz_total ? `${d.quiz_respondidas} de ${d.quiz_total} respondidas hoje` : "Sem perguntas cadastradas ainda."}</div></div>
+          ${d.quiz_total ? `<button class="peq sec" id="btn-quiz">${quizFeito ? "Ver respostas" : "Responder"}</button>` : ""}</div>
+        <div class="tarefa"><div class="ic">🚦</div><div class="tx"><b>Jogo Olho na Via</b><div class="mut">Treino livre</div></div><button class="peq sec" id="btn-jogo">Treinar</button></div>
+      </div></div>`;
+    el.querySelector("#btn-quiz")?.addEventListener("click", () => abrirQuiz(aoMudar, false));
+    el.querySelector("#btn-jogo")?.addEventListener("click", () => abrirJogo(() => {}, false));
+    return;
+  }
   el.innerHTML = `<div class="card diario">
     <div class="row"><h3>Bitolinhas do dia</h3><span class="mut">${fmt(d.auto_hoje)} de ${fmt(d.teto)} hoje</span></div>
     <div class="light"><div class="rail"><i style="width:${pct}%"></i></div></div>
@@ -78,7 +91,7 @@ async function fazerCheckin(btn, d, aoMudar) {
 
 // ---------- Quiz ----------
 const LETRAS = ["A", "B", "C", "D", "E"];
-async function abrirQuiz(aoMudar) {
+async function abrirQuiz(aoMudar, ganha = true) {
   let mudou = false;
   const el = abrirJanela(`<div class="carregando">Carregando o quiz...</div>`);
   el.closest(".modal").addEventListener("click", ev => { if (mudou && (ev.target.closest("[data-fechar]") || ev.target === el.closest(".modal"))) aoMudar(); });
@@ -121,7 +134,7 @@ async function abrirQuiz(aoMudar) {
         else if (+x.dataset.k === k) x.classList.add("errada");
       });
       ret.className = "";
-      ret.innerHTML = `<div class="aviso ${r.acertou ? "ok" : "erro"}" style="display:block">${r.acertou ? `Acertou! ${r.pontos ? `+${fmt(r.pontos)} Bitolinhas` : "(teto diário atingido)"}` : "Não foi dessa vez."}</div>
+      ret.innerHTML = `<div class="aviso ${r.acertou ? "ok" : "erro"}" style="display:block">${r.acertou ? `Acertou! ${!ganha ? "" : r.pontos ? `+${fmt(r.pontos)} Bitolinhas` : "(teto diário atingido)"}` : "Não foi dessa vez."}</div>
         ${r.explicacao ? `<div class="mut" style="margin-top:8px">${h(r.explicacao)}</div>` : ""}
         <button id="prox" style="width:100%;margin-top:14px">${i + 1 < perguntas.length ? "Próxima pergunta" : "Ver resultado"}</button>`;
       ret.querySelector("#prox").addEventListener("click", () => mostrar(proxima()));

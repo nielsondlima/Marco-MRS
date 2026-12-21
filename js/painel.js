@@ -258,11 +258,11 @@ async function secValidacao(el, recarregar) {
 // =============== Boa prática ===============
 async function secBoaPratica(el, recarregar) {
   const [pes, rec] = await Promise.all([
-    supabase.from("perfis").select("id, nome_completo, coordenacoes(nome)").eq("situacao", "ativo").neq("id", S.user.id).order("nome_completo"),
+    supabase.from("perfis").select("id, nome_completo, coordenacoes(nome)").eq("situacao", "ativo").eq("papel", "colaborador").neq("id", S.user.id).order("nome_completo"),
     supabase.from("pontos").select("*, perfis!pontos_colaborador_id_fkey(nome_completo)").eq("origem", "boa_pratica").order("criado_em", { ascending: false }).limit(15),
   ]);
   if (pes.error) throw pes.error;
-  el.innerHTML = `<div class="card"><h3>Reconhecer uma boa prática</h3><div class="mut">Credite Bitolinhas por uma atitude de segurança observada no dia a dia.</div>
+  el.innerHTML = `<div class="card"><h3>Reconhecer uma boa prática</h3><div class="mut">Credite Bitolinhas por uma atitude de segurança observada no dia a dia. Só a operação (perfil Colaborador) recebe Bitolinhas.</div>
       <label for="bp-pessoa">Pessoa</label><select id="bp-pessoa"><option value="">Escolha...</option>${pes.data.map(p => `<option value="${p.id}">${h(p.nome_completo)}${ehAdmin() ? ` (${h(p.coordenacoes?.nome || "")})` : ""}</option>`).join("")}</select>
       <div class="form2"><div><label for="bp-qtd">Bitolinhas</label><input id="bp-qtd" type="number" min="1" step="1" value="50" inputmode="numeric"></div><div></div></div>
       <label for="bp-motivo">Motivo (a pessoa vai ver)</label><input id="bp-motivo" maxlength="140" placeholder="Ex.: Parou a atividade ao perceber um risco">

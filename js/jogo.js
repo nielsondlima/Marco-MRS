@@ -31,13 +31,13 @@ const RODADAS = 12;
 
 function embaralhar(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-export function abrirJogo(aoMudar) {
+export function abrirJogo(aoMudar, ganha = true) {
   let valeu = false;
   const el = abrirJanela(`<div class="jogo-intro">
     <div class="row"><h3>🚦 Olho na Via</h3><button class="sec peq" data-fechar>Fechar</button></div>
     <p class="mut">Você está no comando do trem. Em cada situação, <b>aponte e fale</b> o que está vendo e escolha a ação certa: seguir, reduzir, parar ou buzinar.</p>
     <div class="compromisso"><div class="mut">Prática das ferrovias japonesas</div><b>Shisa Kanko (apontar e falar)</b><div class="mut">Maquinistas japoneses apontam para cada sinal e falam em voz alta o que veem. O gesto e a fala tiram o cérebro do "piloto automático" e reduzem muito os erros.</div></div>
-    <p class="mut">São ${RODADAS} situações. Não precisa correr: o que conta é a atenção. A 1ª partida do dia vale Bitolinhas.</p>
+    <p class="mut">São ${RODADAS} situações. Não precisa correr: o que conta é a atenção. ${ganha ? "A 1ª partida do dia vale Bitolinhas." : "Para você é treino: só a operação ganha Bitolinhas."}</p>
     <p class="mut" style="font-size:12px">Situações simplificadas para treinar a atenção. Na operação, siga sempre o regulamento e os procedimentos da MRS.</p>
     <button id="comecar" style="width:100%;margin-top:6px">Começar</button></div>`);
   el.classList.add("sheet-jogo");
@@ -46,10 +46,10 @@ export function abrirJogo(aoMudar) {
   modal.addEventListener("click", ev => {
     if (ev.target.closest("[data-fechar]") || ev.target === modal) { parar(); if (valeu) aoMudar(); }
   });
-  el.querySelector("#comecar").addEventListener("click", () => { parar = iniciar(el, () => { valeu = true; }); });
+  el.querySelector("#comecar").addEventListener("click", () => { parar = iniciar(el, () => { valeu = true; }, ganha); });
 }
 
-function iniciar(el, aoRegistrar) {
+function iniciar(el, aoRegistrar, ganha) {
   el.innerHTML = `<div class="row"><b id="j-placar">Situação 1 de ${RODADAS}</b><button class="sec peq" data-fechar>Sair</button></div>
     <div class="jogo-tela"><canvas id="j-canvas" aria-label="Trem na via"></canvas><div id="j-chamada" class="chamada" aria-live="polite"></div></div>
     <div class="jogo-acoes">${Object.entries(ACOES).map(([k, a]) => `<button data-acao="${k}"><span>${a.ic}</span>${a.nome}</button>`).join("")}</div>`;
@@ -121,13 +121,13 @@ function iniciar(el, aoRegistrar) {
       ${erros.length ? `<b>Para lembrar</b><div class="lista">${erros.map(r => `<div><b>${h(ACOES[r.cena.acao].nome)}</b>: ${h(r.cena.dica)}</div>`).join("")}</div>` : '<div class="toast">Atenção total! Nenhum erro.</div>'}
       <button id="j-de-novo" class="sec" style="width:100%;margin-top:14px">Jogar de novo (treino)</button>
       <button data-fechar style="width:100%;margin-top:8px">Fechar</button>`;
-    el.querySelector("#j-de-novo").addEventListener("click", () => iniciar(el, aoRegistrar));
+    el.querySelector("#j-de-novo").addEventListener("click", () => iniciar(el, aoRegistrar, ganha));
     const { data, error } = await supabase.rpc("registrar_jogo", { p_jogo: "olho-na-via", p_acertos: acertos, p_total: RODADAS });
     const pts = el.querySelector("#j-pts");
     if (!pts) return;
     if (error) { pts.textContent = erroAmigavel(error); return; }
     aoRegistrar();
-    pts.innerHTML = data.valeu
+    pts.innerHTML = !ganha ? "Partida de treino." : data.valeu
       ? (data.pontos ? `<span class="pts">+${fmt(data.pontos)} Bitolinhas</span>${data.teto_atingido ? "<br>Parte do valor não entrou: teto diário atingido." : ""}` : "Teto diário de Bitolinhas atingido.")
       : "Partida de treino. Amanhã a 1ª partida vale Bitolinhas de novo.";
   };
