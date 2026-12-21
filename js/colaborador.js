@@ -2,6 +2,8 @@
 import { supabase } from "./supabase.js";
 import { S, irPara, desenhar, sair } from "./app.js";
 import { cardDiario } from "./diario.js";
+import { cardRelatos } from "./relatos.js";
+import { cardMural } from "./mural.js";
 import { h, fmt, quando, dataCurta, hojeBR, periodoAtual, FREQ, PAPEIS, aviso, erroAmigavel, abrirJanela, fecharJanela, reduzirFoto, nivel } from "./ui.js";
 
 // ---------- Dados ----------
@@ -59,24 +61,35 @@ export async function telaInicio(main) {
   const doDia = disp.find(m => m.frequencia === "diaria") || disp[0];
   const andamento = conclusoes.filter(c => c.status === "enviada");
   const titulo = id => missoes.find(m => m.id === id)?.titulo || "Missão";
+  // Retorno da equipe nas missões avaliadas nos últimos 14 dias
+  const limite = new Date(Date.now() - 14 * 864e5).toISOString();
+  const retornos = conclusoes.filter(c => c.status !== "enviada" && c.validada_em > limite && (c.comentario || c.motivo_recusa)).slice(0, 3);
   main.innerHTML = `<div class="card hero"><div class="mut">Olá, ${h(S.perfil.nome_completo.split(" ")[0])}! Vamos fazer um dia mais seguro?</div>
     <div class="bal" style="margin-top:10px">${fmt(pts.saldo)}<small>Bitolinhas</small></div>
     <div class="rail"><i style="width:${nv.pct}%"></i></div>
     <div class="row mut"><span>Nível: ${nv.nome}</span><span>${nv.proximo ? `Faltam ${fmt(nv.falta)}` : "Nível máximo"}</span></div></div>
   <div id="diario"></div>
+  <div id="relatos"></div>
   <div class="grid2"><div>
     ${doDia ? `<div class="card" style="border-left:6px solid var(--sig)"><div class="mut">Missão do dia</div><h3>${h(doDia.titulo)}</h3><div class="mut">${h(doDia.descricao || "")} Ganhe +${fmt(doDia.pontos)} Bitolinhas.</div><button style="margin-top:10px" data-missao="${doDia.id}">Ver missão</button></div>`
       : `<div class="card" style="border-left:6px solid var(--ok)"><div class="mut">Missões de hoje</div><h3>Tudo enviado por hoje!</h3><div class="mut">Volte amanhã para novas missões.</div></div>`}
     <div class="card"><div class="row"><div><b>${disp.length} ${disp.length === 1 ? "missão disponível" : "missões disponíveis"}</b><div class="mut">${andamento.length} aguardando avaliação</div></div><button class="sec" data-ir="missoes">Abrir</button></div></div>
     <div class="card row"><div><b>Loja MRS</b><div class="mut">Troque suas Bitolinhas por recompensas</div></div><button data-ir="loja">Ir à loja</button></div>
   </div><div>
+    ${retornos.length ? `<div class="card"><h3>Retorno da equipe</h3>${retornos.map(c => `<div style="padding:8px 0;border-top:1px solid var(--line)"><div class="row"><b style="font-size:15px">${h(titulo(c.missao_id))}</b>${tag(c.status)}</div>
+      <div>💬 ${h(c.status === "recusada" ? c.motivo_recusa || c.comentario : c.comentario)}</div><div class="mut">${quando(c.validada_em)}</div></div>`).join("")}</div>` : ""}
+    <div id="mural"></div>
     <div class="card"><h3>Aguardando avaliação</h3>${andamento.length ? andamento.slice(0, 5).map(c => `<div class="row" style="padding:8px 0"><span>${h(titulo(c.missao_id))}</span>${tag("enviada")}</div>`).join("") : '<div class="vazio">Nenhuma missão aguardando avaliação.</div>'}</div>
     <div class="card"><h3>Bitolinhas recentes</h3>${pts.lista.length ? pts.lista.slice(0, 4).map(linhaPonto).join("") : '<div class="vazio">Você ainda não tem movimentações. Comece por uma missão!</div>'}</div>
   </div></div>`;
   main.querySelectorAll("[data-ir]").forEach(b => b.addEventListener("click", () => irPara(b.dataset.ir)));
   main.querySelectorAll("[data-missao]").forEach(b => b.addEventListener("click", () => abrirMissao(missoes.find(m => m.id == b.dataset.missao))));
   // Check-in, quiz e jogo: ao ganhar Bitolinhas, a tela inicial é redesenhada para atualizar o saldo
-  await cardDiario(main.querySelector("#diario"), () => telaInicio(main)).catch(() => {});
+  await Promise.all([
+    cardDiario(main.querySelector("#diario"), () => telaInicio(main)).catch(() => {}),
+    cardRelatos(main.querySelector("#relatos"), () => telaInicio(main)).catch(() => {}),
+    cardMural(main.querySelector("#mural")).catch(() => {}),
+  ]);
 }
 
 // ---------- Missões ----------
@@ -114,6 +127,10 @@ function abrirMissao(m) {
     corpo = `<div class="toast">Missão enviada! Sua participação está aguardando avaliação.</div>`;
   } else {
     corpo = `<div class="toast">Concluída! +${fmt(m.pontos)} Bitolinhas creditadas.${m.frequencia !== "unica" ? ` Ela fica disponível de novo no próximo período (${FREQ[m.frequencia].toLowerCase()}).` : ""}</div>`;
+  }
+  // Retorno de quem avaliou o último envio
+  if (m.ultima?.comentario && m.ultima.status !== "enviada") {
+    corpo += `<div class="compromisso"><div class="mut">Retorno da equipe</div><b>${h(m.ultima.comentario)}</b></div>`;
   }
   const el = abrirJanela(`<div class="row"><h3>${h(m.titulo)}</h3><span class="pts">+${fmt(m.pontos)}</span></div>
     <div class="steps">${passos.map((p, i) => `<div class="${i <= nPasso ? "on" : ""}">${p}</div>`).join("")}</div>
@@ -213,14 +230,16 @@ function cardPrivacidade(pedidos) {
 async function meusDadosCompletos() {
   const eu = S.user.id;
   const busca = (tabela, sel = "*") => supabase.from(tabela).select(sel).eq("colaborador_id", eu).then(r => r.data || []);
-  const [missoes, pontos, checkins, quiz, jogo, resgates, pedidos] = await Promise.all([
-    busca("missoes_concluidas", "enviada_em, status, evidencia_texto, evidencia_url, motivo_recusa, validada_em, missoes(titulo)"),
+  const [missoes, pontos, checkins, quiz, jogo, resgates, pedidos, relatos, mural] = await Promise.all([
+    busca("missoes_concluidas", "*, missoes(titulo)"),
     busca("pontos", "criado_em, quantidade, origem, motivo"),
     busca("checkins", "dia, sequencia, pontos"),
     busca("quiz_respostas", "dia, acertou, pontos"),
     busca("jogo_partidas", "dia, acertos, total, pontos"),
     busca("resgates", "criado_em, status, recompensas(nome)"),
     supabase.from("solicitacoes_privacidade").select("criado_em, tipo, mensagem, status, resposta").eq("perfil_id", eu).then(r => r.data || []),
+    supabase.rpc("relatos_lista", { p_meus: true }).then(r => r.data || []),
+    supabase.rpc("mural", { p_limite: 100 }).then(r => (r.data || []).filter(m => m.sou_eu)),
   ]);
   const p = S.perfil;
   return {
@@ -230,7 +249,11 @@ async function meusDadosCompletos() {
       coordenacao: p.coordenacoes?.nome || null, cargo: p.cargos?.nome || null, perfil: PAPEIS[p.papel], situacao: p.situacao,
       cadastrado_em: p.criado_em, aviso_privacidade_versao: p.aviso_privacidade_versao || null, aviso_privacidade_lido_em: p.aviso_privacidade_em || null,
     },
-    missoes_enviadas: missoes.map(m => ({ ...m, missao: m.missoes?.titulo, missoes: undefined, foto: m.evidencia_url ? "sim" : "não", evidencia_url: undefined })),
+    missoes_enviadas: missoes.map(m => ({ enviada_em: m.enviada_em, missao: m.missoes?.titulo, status: m.status, descricao: m.evidencia_texto, foto: m.evidencia_url ? "sim" : "não",
+      avaliada_em: m.validada_em, motivo_recusa: m.motivo_recusa, retorno_da_equipe: m.comentario || null })),
+    relatos_de_seguranca: relatos.map(r => ({ criado_em: r.criado_em, tipo: r.tipo, risco: r.risco, local: r.local, descricao: r.descricao, foto: r.foto_url ? "sim" : "não",
+      anonimo: r.anonimo, situacao: r.status, acao: r.acao, bitolinhas: r.pontos })),
+    reconhecimentos_no_mural: mural.map(m => ({ criado_em: m.criado_em, texto: m.texto, por: m.por, aplausos: m.aplausos })),
     bitolinhas: pontos, checkins, quiz, jogo,
     resgates: resgates.map(r => ({ ...r, recompensa: r.recompensas?.nome, recompensas: undefined })),
     pedidos_de_privacidade: pedidos,
@@ -240,7 +263,7 @@ async function meusDadosCompletos() {
 async function verMeusDados() {
   const p = S.perfil;
   const linha = (rot, val) => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="mut">${rot}</span><b style="text-align:right">${h(val || "—")}</b></div>`;
-  const el = abrirJanela(`<h3>Meus dados</h3><div class="mut" style="margin-bottom:8px">É isto que o Marco guarda no seu cadastro. As missões, Bitolinhas, check-ins, quiz, jogo e resgates vão no arquivo para baixar.</div>
+  const el = abrirJanela(`<h3>Meus dados</h3><div class="mut" style="margin-bottom:8px">É isto que o Marco guarda no seu cadastro. As missões, relatos, reconhecimentos, Bitolinhas, check-ins, quiz, jogo e resgates vão no arquivo para baixar.</div>
     ${linha("Nome", p.nome_completo)}${linha("E-mail", p.email)}${linha("Nascimento", p.data_nascimento ? dataCurta(p.data_nascimento) : "")}
     ${linha("Coordenação", p.coordenacoes?.nome)}${linha("Cargo", p.cargos?.nome)}${linha("Perfil", PAPEIS[p.papel])}
     ${linha("Cadastro em", dataCurta(p.criado_em))}${linha("Aviso de privacidade lido em", p.aviso_privacidade_em ? dataCurta(p.aviso_privacidade_em) : "")}

@@ -72,3 +72,17 @@ button.alt.escolhida{border-color:var(--blue)}button.alt.certa{border-color:var(
 .jogo-acoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.jogo-acoes button{display:flex;align-items:center;justify-content:center;gap:8px;padding:14px 8px;font-size:17px}
 .jogo-acoes button[data-acao="parar"]{background:#C62828;color:#fff}.jogo-acoes button[data-acao="reduzir"]{background:#FFD60A}.jogo-acoes button[data-acao="seguir"]{background:#00906C;color:#fff}.jogo-acoes button[data-acao="buzinar"]{background:var(--navy);color:#fff}
 .alt-ed{display:flex;gap:8px;align-items:center;margin-top:6px}.alt-ed input[type=radio]{width:22px;height:22px;flex:none}
+
+/* ===== Relatos de segurança e mural de reconhecimentos ===== */
+.relatar{border-left:6px solid #C62828}.ic-relato{font-size:34px;line-height:1;flex:none}
+.clicavel{cursor:pointer;border-radius:10px}.clicavel:hover{background:var(--bg)}.clicavel:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.escolha{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.escolha button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--card);color:var(--ink);border:1.5px solid var(--line);font-weight:600;padding:12px}
+.escolha button .ic{font-size:24px}.escolha button small{font-weight:400;font-size:13px;color:var(--mut)}.escolha button.on{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue) inset}
+.tag.risco-alto{background:#FDECEC;color:#B42318}.tag.risco-medio{background:#FFF8B7;color:#00245E}.tag.risco-baixo{background:#E3ECFB;color:#004EBD}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.kpis div{background:var(--bg);border-radius:12px;padding:10px;text-align:center}
+.kpis b{display:block;font:700 22px "Wix Madefor Display",Arial,sans-serif}.kpis span{font-size:12px;color:var(--mut)}
+.mural{margin-top:6px}.mural-item{padding:10px 0;border-top:1px solid var(--line)}.mural-item:first-child{border-top:0}
+button.aplauso{flex:none;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);padding:6px 10px;font-size:14px;border-radius:99px}
+button.aplauso.on{background:var(--amarelo-claro);border-color:var(--sig);color:#00163D}
+.tl div div{margin:0}.tl div div:before{display:none}
