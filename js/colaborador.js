@@ -4,6 +4,8 @@ import { S, irPara, desenhar, sair } from "./app.js";
 import { cardDiario } from "./diario.js";
 import { cardRelatos } from "./relatos.js";
 import { cardMural } from "./mural.js";
+import { cardResgatesPendentes } from "./entregas.js";
+import { rolarParaResgates } from "./loja.js";
 import { h, fmt, quando, dataCurta, hojeBR, periodoAtual, FREQ, PAPEIS, aviso, erroAmigavel, abrirJanela, fecharJanela, reduzirFoto, nivel } from "./ui.js";
 
 // ---------- Dados ----------
@@ -69,6 +71,7 @@ export async function telaInicio(main) {
     <div class="rail"><i style="width:${nv.pct}%"></i></div>
     <div class="row mut"><span>Nível: ${nv.nome}</span><span>${nv.proximo ? `Faltam ${fmt(nv.falta)}` : "Nível máximo"}</span></div></div>
   <div id="diario"></div>
+  <div id="resgates-pend"></div>
   <div id="relatos"></div>
   <div class="grid2"><div>
     ${doDia ? `<div class="card" style="border-left:6px solid var(--sig)"><div class="mut">Missão do dia</div><h3>${h(doDia.titulo)}</h3><div class="mut">${h(doDia.descricao || "")} Ganhe +${fmt(doDia.pontos)} Bitolinhas.</div><button style="margin-top:10px" data-missao="${doDia.id}">Ver missão</button></div>`
@@ -89,6 +92,7 @@ export async function telaInicio(main) {
     cardDiario(main.querySelector("#diario"), () => telaInicio(main)).catch(() => {}),
     cardRelatos(main.querySelector("#relatos"), () => telaInicio(main)).catch(() => {}),
     cardMural(main.querySelector("#mural")).catch(() => {}),
+    cardResgatesPendentes(main.querySelector("#resgates-pend"), () => { rolarParaResgates(); irPara("loja"); }).catch(() => {}),
   ]);
 }
 

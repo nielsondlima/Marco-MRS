@@ -15,7 +15,7 @@ Aplicativo para interação da gestão com os colaboradores, fortalecendo a cult
 
 - `supabase/schema.sql`: estrutura do banco (rodar uma vez).
 - `supabase/002_piloto.sql`, `supabase/003_cargo_equipe.sql`, `supabase/004_pontos_automaticos.sql`,
-  `supabase/005_privacidade.sql` e `supabase/006_relatos_reconhecimento.sql`: ajustes (rodar uma vez cada, nessa ordem).
+  `supabase/005_privacidade.sql`, `supabase/006_relatos_reconhecimento.sql` e `supabase/007_entrega_resgates.sql`: ajustes (rodar uma vez cada, nessa ordem).
 - `privacidade.html`: aviso de privacidade (LGPD). Ao mudar o texto, troque `AVISO_VERSAO` em `js/supabase.js`.
 - `js/app.js`: abertura do app e navegação; `js/colaborador.js`: início, missões, carteira e perfil;
   `js/loja.js`: loja; `js/painel.js`: painel de gestão; `js/diario.js`: check-in e quiz do dia;
@@ -42,6 +42,13 @@ Aplicativo para interação da gestão com os colaboradores, fortalecendo a cult
 - **Retorno na validação:** ao validar uma missão, a Staff pode deixar um comentário que a pessoa vê em *Início → Retorno da equipe*.
 - **Mural de reconhecimentos** (*Início*): a Staff (ao validar), a Gestão (na boa prática) e quem trata um relato podem destacar a pessoa
   no mural da coordenação, com primeiro nome e inicial. Os colegas aplaudem.
+
+## Loja: entrega dos resgates
+
+- O colaborador resgata e acompanha em *Loja → Meus resgates* (e num cartão no *Início* enquanto não receber):
+  Solicitado → Pronto para retirar → Entregue, com o recado da coordenação.
+- *Painel → Entregas da loja*: Staff e Gestão veem os resgates da própria coordenação, avisam quando o item está pronto
+  (onde e com quem retirar) e registram a entrega. O Admin vê todas as coordenações e é o único que cancela (devolve as Bitolinhas).
 
 ## Privacidade (LGPD)
 
