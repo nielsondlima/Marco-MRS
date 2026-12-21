@@ -21,7 +21,8 @@
    As 8 missões e os 8 itens do protótipo já vêm cadastrados como ponto de partida.
    Atenção: no protótipo os itens custam de 1.500 a 22.000 Bitolinhas e as missões dão de 20 a 150; num piloto curto,
    ninguém chega à loja. Vale baixar os custos ou usar mais "Boa prática" para o teste.
-8. **Staff e Gestão da sede.** Depois que eles se cadastrarem, libere e mude o perfil em *Painel → Cadastros → Editar perfil*.
+8. **Staff e Gestão da sede.** Depois que eles se cadastrarem, libere e mude o perfil em *Painel → Cadastros → Editar perfil*,
+   escolhendo a coordenação certa: Gestão e Staff só enxergam a coordenação escolhida ali.
 
 ## 2. Roteiro de teste no dia
 
@@ -43,8 +44,9 @@
 
 - **Colaborador:** missões, carteira, loja, perfil e ranking.
 - **Staff:** tudo do colaborador + liberar cadastros da coordenação, validar missões e propor missões (o Admin aprova).
-- **Gestão:** tudo do colaborador + liberar cadastros, promover a Staff, dar Bitolinhas por boa prática e propor missões.
-- **Admin:** tudo, em todas as coordenações: cadastros e perfis, criar/editar/publicar/encerrar missões, aprovar missões
+- **Gestão:** só enxerga a própria coordenação. Tudo do colaborador + painel *Minha equipe* (participação, ranking da equipe,
+  quem ainda não participou, missões mais enviadas), liberar cadastros, promover a Staff, dar Bitolinhas por boa prática e propor missões.
+- **Admin:** tudo, em todas as coordenações: painel *Visão geral* com filtro por coordenação, cadastros e perfis, criar/editar/publicar/encerrar missões, aprovar missões
   propostas, validar, loja e resgates, coordenações e cargos.
 
 ## 4. Ainda não tem (próximos passos)
