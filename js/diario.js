@@ -3,13 +3,12 @@ import { supabase } from "./supabase.js";
 import { h, fmt, hojeBR, erroAmigavel, abrirJanela, aviso } from "./ui.js";
 import * as circulacao from "./jogo-circulacao.js";
 import * as amv from "./jogo-amv.js";
-import * as vagoes from "./jogo-vagoes.js";
+// O "Confere Vagão" (js/jogo-vagoes.js) saiu do menu por enquanto, para ser repensado.
 
 // Jogos de segurança: cada um vale Bitolinhas na 1ª partida do dia (dentro do teto diário)
 const JOGOS = [
   { mod: circulacao, ic: "🚦", tema: "Circulação de trem" },
   { mod: amv, ic: "🔀", tema: "Shisa Kanko na rota de AMV" },
-  { mod: vagoes, ic: "🚃", tema: "Conferência de vagões pelo rádio" },
 ];
 // Se o banco ainda não tiver o 008, "jogos_hoje" não vem e vale o "jogo_hoje" antigo (uma partida por dia no total)
 const jogouHoje = (d, id) => Array.isArray(d.jogos_hoje) ? d.jogos_hoje.includes(id) : !!d.jogo_hoje;

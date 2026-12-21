@@ -8,7 +8,7 @@
    `supabase/005_privacidade.sql` (aviso de privacidade e pedidos de dados) e
    `supabase/006_relatos_reconhecimento.sql` (relatos de segurança, retorno da gestão e mural) e
    `supabase/007_entrega_resgates.sql` (entrega dos resgates pela Staff e pela Gestão) e
-   `supabase/008_jogos.sql` (os três jogos de segurança).
+   `supabase/008_jogos.sql` (jogos de segurança).
    Todos podem rodar de novo sem problema.
 2. **Ligar o site.** No GitHub, em *Settings → Pages*, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`, e salve.
    Em 1 ou 2 minutos o app fica em `https://nielsondlima.github.io/Marco-MRS/` (com letras maiúsculas, igual ao nome do repositório).
@@ -56,7 +56,7 @@
 | Admin | *Painel → Missões* → *Editar* / *Nova missão* / *Encerrar* | Mudança aparece na hora para os colaboradores |
 | Colaborador | *Início → Fazer check-in* | +Bitolinhas na hora; tentar de novo no mesmo dia mostra "já fez o check-in" |
 | Colaborador | *Início → Quiz → Responder* | Acerto credita na hora e mostra a explicação |
-| Colaborador | *Início → Jogo Rota Certa no AMV* | 1ª partida do dia credita; as seguintes são treino |
+| Colaborador | *Início → Jogos de segurança* (Olho na Via e Rota Certa no AMV) | 1ª partida do dia de cada jogo credita; as seguintes são treino |
 | Staff | *Painel → Quiz e pontos → Nova pergunta* | Pergunta entra no sorteio do quiz |
 | Colaborador | *Início → Relatar agora* → tipo, local, descrição (e foto) → *Enviar relato* | Relato aparece em "Viu um risco? Relate." como *Recebido* |
 | Colaborador | Enviar outro relato marcando "Não mostrar o meu nome" | Na gestão o relato aparece como *Anônimo* |
@@ -68,8 +68,8 @@
 
 ## 3. O que cada perfil pode fazer
 
-- **Colaborador:** missões, check-in, quiz, jogo, carteira, loja, perfil e ranking. Só a operação (perfil Colaborador) ganha Bitolinhas.
-- **Staff:** não ganha Bitolinhas (pode conhecer o quiz e o jogo como treino); libera cadastros da coordenação, valida missões e propõe missões (o Admin aprova).
+- **Colaborador:** missões, check-in, quiz, jogos, carteira, loja, perfil e ranking. Só a operação (perfil Colaborador) ganha Bitolinhas.
+- **Staff:** não ganha Bitolinhas (pode conhecer o quiz e os jogos como treino); libera cadastros da coordenação, valida missões e propõe missões (o Admin aprova).
 - **Gestão:** só enxerga a própria coordenação. Não ganha Bitolinhas. Painel *Minha equipe* (participação, ranking da equipe,
   quem ainda não participou, missões mais enviadas), liberar cadastros, promover a Staff, dar Bitolinhas por boa prática e propor missões.
 - **Admin:** tudo, em todas as coordenações: painel *Visão geral* com filtro por coordenação, cadastros e perfis, criar/editar/publicar/encerrar missões, aprovar missões
