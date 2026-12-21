@@ -415,7 +415,7 @@ async function secQuiz(el, recarregar) {
 function editarPergunta(p, todas, recarregar) {
   const v = p || { pergunta: "", alternativas: ["", "", "", ""], correta: 0, explicacao: "", tema: "Segurança", ativo: true };
   const alts = [...v.alternativas]; while (alts.length < 5) alts.push("");
-  const temas = [...new Set(["Segurança", "Atitude segura", "EPI", "Manobra", "Boas práticas do mundo", ...todas.map(x => x.tema)])];
+  const temas = [...new Set(["Segurança", "Atitude segura", "EPI", "Manobra", "Shisa Kanko", ...todas.map(x => x.tema)])];
   const el = abrirJanela(`<h3>${p ? "Editar pergunta" : "Nova pergunta"}</h3>
     <label for="q-perg">Pergunta</label><textarea id="q-perg" rows="3">${h(v.pergunta)}</textarea>
     <label>Alternativas (marque a certa; deixe em branco as que não usar)</label>

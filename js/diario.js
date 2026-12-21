@@ -7,7 +7,6 @@ import { abrirJogo } from "./jogo.js";
 const COMPROMISSOS = [
   "Hoje eu paro a atividade sempre que perceber um risco.",
   "Hoje eu aponto e falo: confirmo cada sinal antes de agir.",
-  "Hoje eu mantenho 3 pontos de contato ao subir e descer do equipamento.",
   "Hoje eu nunca atravesso entre vagões parados.",
   "Hoje eu cuido de mim e dos meus colegas.",
   "Hoje eu confiro o meu EPI antes de começar.",

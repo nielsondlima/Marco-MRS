@@ -260,33 +260,15 @@ grant execute on function public.meu_dia(), public.fazer_checkin(), public.quiz_
 
 -- ============ 9. Perguntas iniciais do quiz ============
 -- Ponto de partida: a Staff edita, desativa ou cria novas em Painel → Quiz e pontos.
--- Inclui boas práticas de ferrovias de outros países (Japão, EUA, Reino Unido, Austrália).
+-- Inclui o Shisa Kanko (apontar e falar), prática das ferrovias japonesas usada também no jogo.
 insert into public.quiz_perguntas (pergunta, alternativas, correta, explicacao, tema)
 select p, a, c, e, t from (values
   ('Nas ferrovias do Japão, maquinistas apontam para o sinal e falam em voz alta o que estão vendo. Como se chama essa prática?',
    array['Shisa Kanko (apontar e falar)', 'Kaizen', 'Just in time', 'Poka-yoke'], 0,
-   'O Shisa Kanko junta olhar, gesto e fala. Estudos no Japão mostraram que ele reduz bastante os erros de atenção em tarefas repetitivas.', 'Boas práticas do mundo'),
+   'O Shisa Kanko junta olhar, gesto e fala. Estudos no Japão mostraram que ele reduz bastante os erros de atenção em tarefas repetitivas.', 'Shisa Kanko'),
   ('Por que apontar e falar em voz alta ajuda a evitar erros?',
    array['Porque deixa a tarefa mais rápida', 'Porque obriga o cérebro a confirmar o que os olhos viram, quebrando o "piloto automático"', 'Porque substitui o rádio', 'Porque é exigido só em treinamento'], 1,
-   'Ao envolver olhos, mão e voz, a pessoa confirma conscientemente a informação. É uma defesa contra a distração em tarefas que a gente faz todo dia.', 'Boas práticas do mundo'),
-  ('Nos EUA, a "proteção de bandeira azul" (blue signal) indica o quê?',
-   array['Trem liberado para partir', 'Via em manutenção leve, pode passar devagar', 'Há pessoas trabalhando no equipamento: ele não pode ser movimentado nem acoplado', 'Área de abastecimento'], 2,
-   'Pela regra americana (FRA), a bandeira ou luz azul protege quem trabalha em cima, embaixo ou entre vagões. Só quem colocou a proteção pode retirá-la.', 'Boas práticas do mundo'),
-  ('Ao subir ou descer de uma locomotiva ou vagão, qual é a regra dos "3 pontos de contato"?',
-   array['Ter sempre duas mãos e um pé, ou dois pés e uma mão, apoiados', 'Olhar para três lados antes de descer', 'Descer de costas pulando o último degrau', 'Segurar o corrimão só com uma mão'], 0,
-   'Manter 3 pontos de apoio o tempo todo evita quedas, uma das lesões mais comuns na ferrovia. Nunca desça pulando nem com o equipamento em movimento.', 'Boas práticas do mundo'),
-  ('Uma frase usada em campanhas de segurança ferroviária nos EUA e Canadá (Operation Lifesaver) é "qualquer hora é hora de trem". O que ela ensina?',
-   array['Que os trens sempre atrasam', 'Que você nunca deve supor que a via está livre: um trem pode vir a qualquer momento, em qualquer sentido', 'Que o horário dos trens é fixo', 'Que só é preciso atenção à noite'], 1,
-   'Trens não seguem horário fixo e podem vir nos dois sentidos. Antes de cruzar ou entrar na via, pare, olhe para os dois lados e escute.', 'Boas práticas do mundo'),
-  ('No Reino Unido, o sistema "Close Call" da Network Rail serve para quê?',
-   array['Pedir férias', 'Registrar quase-acidentes e condições inseguras antes que virem acidentes', 'Chamar o trem de socorro', 'Avaliar fornecedores'], 1,
-   'Relatar quase-acidentes é uma das práticas mais fortes de cultura de segurança. Na MRS, a percepção de risco e o CRP fazem esse papel.', 'Boas práticas do mundo'),
-  ('Na Austrália, muitas empresas usam o "Take 5" antes de começar uma tarefa. O que é?',
-   array['Uma pausa de 5 minutos para o café', 'Parar e pensar, olhar os riscos, avaliar, controlar e só então fazer', 'Uma equipe de 5 pessoas', 'Um checklist do trem'], 1,
-   'O Take 5 é uma análise de risco rápida feita pela própria pessoa: parar, olhar, avaliar, controlar e seguir. Parecido com a percepção de risco antes da atividade.', 'Boas práticas do mundo'),
-  ('No Reino Unido, trabalhar em "zona verde" na via significa o quê?',
-   array['Trabalhar com a via bloqueada para a circulação de trens', 'Trabalhar com trens passando ao lado', 'Trabalhar só de dia', 'Trabalhar na área de jardinagem'], 0,
-   'Sempre que possível, o trabalho na via deve ser feito com a circulação bloqueada. Trabalhar com trens circulando (zona vermelha) exige proteção extra e vigia.', 'Boas práticas do mundo'),
+   'Ao envolver olhos, mão e voz, a pessoa confirma conscientemente a informação. É uma defesa contra a distração em tarefas que a gente faz todo dia.', 'Shisa Kanko'),
   ('O que fazer ao perceber uma condição de risco que pode causar um acidente?',
    array['Continuar a atividade e avisar no fim do turno', 'Parar a atividade, proteger o local e comunicar', 'Resolver sozinho sem avisar ninguém', 'Esperar alguém da gestão passar'], 1,
    'Todo mundo tem o direito e o dever de parar quando percebe um risco. Parar e comunicar salva vidas.', 'Atitude segura'),
@@ -313,3 +295,14 @@ select p, a, c, e, t from (values
    'Uma cultura forte de segurança é aquela em que todos se sentem à vontade para alertar e ser alertados.', 'Atitude segura')
 ) as v(p, a, c, e, t)
 where not exists (select 1 from public.quiz_perguntas);
+
+-- Se uma versão anterior deste arquivo já foi rodada: retira as perguntas de iniciativas de outros países
+-- que ainda estão em avaliação (fica só o Shisa Kanko).
+delete from public.quiz_perguntas where criado_por is null and (
+     pergunta like 'Nos EUA, a "proteção de bandeira azul"%'
+  or pergunta like 'Ao subir ou descer de uma locomotiva ou vagão, qual é a regra dos "3 pontos de contato"%'
+  or pergunta like 'Uma frase usada em campanhas de segurança ferroviária nos EUA e Canadá%'
+  or pergunta like 'No Reino Unido, o sistema "Close Call"%'
+  or pergunta like 'Na Austrália, muitas empresas usam o "Take 5"%'
+  or pergunta like 'No Reino Unido, trabalhar em "zona verde"%');
+update public.quiz_perguntas set tema = 'Shisa Kanko' where criado_por is null and tema = 'Boas práticas do mundo';

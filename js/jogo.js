@@ -36,7 +36,7 @@ export function abrirJogo(aoMudar) {
   const el = abrirJanela(`<div class="jogo-intro">
     <div class="row"><h3>🚦 Olho na Via</h3><button class="sec peq" data-fechar>Fechar</button></div>
     <p class="mut">Você está no comando do trem. Em cada situação, <b>aponte e fale</b> o que está vendo e escolha a ação certa: seguir, reduzir, parar ou buzinar.</p>
-    <div class="compromisso"><div class="mut">Boa prática do mundo</div><b>Shisa Kanko (Japão)</b><div class="mut">Maquinistas japoneses apontam para cada sinal e falam em voz alta o que veem. O gesto e a fala tiram o cérebro do "piloto automático" e reduzem muito os erros.</div></div>
+    <div class="compromisso"><div class="mut">Prática das ferrovias japonesas</div><b>Shisa Kanko (apontar e falar)</b><div class="mut">Maquinistas japoneses apontam para cada sinal e falam em voz alta o que veem. O gesto e a fala tiram o cérebro do "piloto automático" e reduzem muito os erros.</div></div>
     <p class="mut">São ${RODADAS} situações. Não precisa correr: o que conta é a atenção. A 1ª partida do dia vale Bitolinhas.</p>
     <p class="mut" style="font-size:12px">Situações simplificadas para treinar a atenção. Na operação, siga sempre o regulamento e os procedimentos da MRS.</p>
     <button id="comecar" style="width:100%;margin-top:6px">Começar</button></div>`);
