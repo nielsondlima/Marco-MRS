@@ -9,6 +9,12 @@ export const TIPOS_RELATO = {
   condicao_insegura: ["🚧", "Condição insegura", "Um risco no local ou no equipamento: piso, sinalização, iluminação, EPI, via."],
 };
 export const RISCOS = { baixo: "Baixo", medio: "Médio", alto: "Alto" };
+// Tema do risco: alimenta "Riscos que mais aparecem" nos Indicadores (mesma lista em supabase/009_indicadores.sql)
+export const TEMAS = {
+  circulacao: "Circulação de trem", amv: "AMV", manobra: "Manobra e engate", queda: "Escorregão ou queda", via: "Via e pátio",
+  sinalizacao: "Sinalização e iluminação", equipamento: "Equipamento ou ferramenta", epi: "EPI", comportamento: "Atitude ou procedimento", outro: "Outro",
+};
+const opcoesTema = atual => Object.entries(TEMAS).map(([k, v]) => `<option value="${k}" ${k === atual ? "selected" : ""}>${v}</option>`).join("");
 export const STATUS_RELATO = {
   aberto: ["p", "Recebido"],
   em_tratamento: ["d", "Em tratamento"],
@@ -74,6 +80,7 @@ export function abrirNovoRelato(aoSalvar) {
     <label for="r-desc">Conte o que você viu</label><textarea id="r-desc" rows="4" maxlength="1500" placeholder="O que aconteceu ou qual é o risco? O que poderia acontecer?"></textarea>
     <label>Qual o risco, na sua opinião?</label>
     <div class="chips" id="r-risco">${Object.entries(RISCOS).map(([k, v]) => `<button type="button" data-v="${k}" class="${k === risco ? "on" : ""}" aria-pressed="${k === risco}">${v}</button>`).join("")}</div>
+    <label for="r-tema">Tema do risco (opcional)</label><select id="r-tema"><option value="">Escolha...</option>${opcoesTema()}</select>
     <label for="r-foto">Foto (opcional)</label><input id="r-foto" type="file" accept="image/*" capture="environment">
     <div class="mut" style="margin-top:6px">📷 Fotografe só o local ou o equipamento. Não inclua rostos, crachás, placas de veículos nem telas de sistemas.</div>
     <label class="chk"><input type="checkbox" id="r-anon"> Não mostrar o meu nome</label>
@@ -105,8 +112,11 @@ export function abrirNovoRelato(aoSalvar) {
         const up = await supabase.storage.from("relatos").upload(foto, blob, { contentType: "image/jpeg" });
         if (up.error) throw up.error;
       }
-      const { error } = await supabase.rpc("criar_relato", { p_tipo: tipo, p_risco: risco, p_local: local, p_descricao: descricao, p_foto: foto, p_anonimo: anonimo });
+      const { data: novoId, error } = await supabase.rpc("criar_relato", { p_tipo: tipo, p_risco: risco, p_local: local, p_descricao: descricao, p_foto: foto, p_anonimo: anonimo });
       if (error) throw error;
+      // O tema é um complemento: se não gravar (banco ainda sem o 009), o relato já foi enviado e a equipe pode classificar
+      const tema = el.querySelector("#r-tema").value;
+      if (tema) await supabase.rpc("classificar_relato", { p_relato: novoId, p_tema: tema });
       el.innerHTML = `<div class="checkin-ok"><div class="grande">🙌</div><h3>Relato enviado. Obrigado!</h3>
         <div class="mut" style="margin-top:6px">A equipe da sua coordenação vai analisar e você acompanha cada retorno em <b>Início → Viu um risco? Relate.</b></div>
         ${operacao && !anonimo ? '<div class="mut" style="margin-top:6px">Quando o relato for aceito, você ganha Bitolinhas.</div>' : ""}</div>
@@ -124,7 +134,10 @@ export async function abrirRelato(r, aoMudar) {
   if (!r) return;
   const trata = equipe() && (!r.sou_autor || S.perfil.papel === "admin");
   const el = abrirJanela(`<div class="carregando">Carregando...</div>`);
-  const { data: hist, error } = await supabase.rpc("relato_historico", { p_relato: r.id });
+  const [{ data: hist, error }, { data: temaAtual, error: semTema }] = await Promise.all([
+    supabase.rpc("relato_historico", { p_relato: r.id }),
+    supabase.rpc("relato_tema", { p_relato: r.id }),  // só existe depois do 009
+  ]);
   if (error) { el.innerHTML = `<h3>Relato</h3><div class="aviso erro" style="display:block">${h(erroAmigavel(error))}</div><button class="sec" data-fechar style="width:100%;margin-top:12px">Fechar</button>`; return; }
   const [ic, nomeTipo] = TIPOS_RELATO[r.tipo] || ["", r.tipo];
   const quem = r.sou_autor ? "Você" + (r.anonimo ? " (anônimo para a gestão)" : "") : r.anonimo ? "Anônimo" : h(r.autor_nome);
@@ -133,7 +146,7 @@ export async function abrirRelato(r, aoMudar) {
   const podeMarcarMural = !r.anonimo && !r.sou_autor;
   el.innerHTML = `<div class="row" style="align-items:flex-start"><h3>${ic} ${h(nomeTipo)}</h3>${tagStatus(r.status)}</div>
     <div class="mut" style="margin-top:4px">${quem} · ${quando(r.criado_em)}${trata && S.perfil.papel === "admin" ? ` · ${h(r.coordenacao || "")}` : ""}</div>
-    <div class="acoes" style="margin-top:8px">${tagRisco(r.risco)}${r.pontos ? `<span class="tag c">+${fmt(r.pontos)} Bitolinhas</span>` : ""}</div>
+    <div class="acoes" style="margin-top:8px">${tagRisco(r.risco)}${TEMAS[temaAtual] ? `<span class="tag n">${TEMAS[temaAtual]}</span>` : ""}${r.pontos ? `<span class="tag c">+${fmt(r.pontos)} Bitolinhas</span>` : ""}</div>
     <b style="display:block;margin-top:12px">Onde</b><div>${h(r.local)}</div>
     <b style="display:block;margin-top:10px">O que foi visto</b><div style="white-space:pre-wrap">${h(r.descricao)}</div>
     ${r.foto_url ? `<img class="foto" alt="Foto do relato" data-foto-relato="${h(r.foto_url)}">` : ""}
@@ -142,6 +155,7 @@ export async function abrirRelato(r, aoMudar) {
     <div class="tl" style="margin-top:8px">${(hist || []).map(evento).join("")}</div>
     ${trata ? `<div class="card" style="margin:6px 0 0;background:var(--bg)"><b>Atualizar o relato</b>
         <label for="t-status">Situação</label><select id="t-status">${Object.entries(STATUS_RELATO).map(([k, v]) => `<option value="${k}" ${k === r.status ? "selected" : ""}>${v[1]}</option>`).join("")}</select>
+        ${semTema ? "" : `<label for="t-tema">Tema do risco</label><select id="t-tema"><option value="">Sem tema informado</option>${opcoesTema(temaAtual)}</select>`}
         <div id="t-acao-bloco"><label for="t-acao">O que foi (ou será) feito</label><textarea id="t-acao" rows="2" maxlength="500" placeholder="Ex.: grade fixada e área sinalizada">${h(r.acao || "")}</textarea></div>
         <label for="t-coment">Retorno para quem relatou</label><textarea id="t-coment" rows="2" maxlength="1000" placeholder="Ex.: Obrigado pelo relato! A manutenção já foi acionada."></textarea>
         ${podeMarcarMural ? `<label class="chk"><input type="checkbox" id="t-mural"> Reconhecer no mural da coordenação</label>` : ""}
@@ -170,11 +184,18 @@ export async function abrirRelato(r, aoMudar) {
     const btn = e.currentTarget, av = q("#aviso-trata");
     const status = q("#t-status").value, acao = q("#t-acao").value.trim(), comentario = q("#t-coment").value.trim();
     const mural = q("#t-mural")?.checked;
-    if (status === r.status && !comentario && acao === (r.acao || "")) return aviso(av, "erro", "Mude a situação ou escreva um retorno.");
-    if (["concluido", "nao_procede"].includes(status) && !comentario) return aviso(av, "erro", "Deixe um retorno para quem relatou antes de fechar.");
+    const tema = q("#t-tema")?.value ?? "", mudouTema = !semTema && tema !== (temaAtual || "");
+    const soTema = mudouTema && status === r.status && !comentario && acao === (r.acao || "");
+    if ((!mudouTema || mural) && status === r.status && !comentario && acao === (r.acao || "")) return aviso(av, "erro", "Mude a situação ou escreva um retorno.");
+    if (!soTema && ["concluido", "nao_procede"].includes(status) && !comentario) return aviso(av, "erro", "Deixe um retorno para quem relatou antes de fechar.");
     if (status === "concluido" && !acao) return aviso(av, "erro", "Conte o que foi feito para tratar o risco.");
     if (mural && !["em_tratamento", "concluido"].includes(status)) return aviso(av, "erro", "Para ir ao mural, o relato precisa estar Em tratamento ou Resolvido.");
     btn.disabled = true; btn.textContent = "Salvando...";
+    if (mudouTema) {
+      const t = await supabase.rpc("classificar_relato", { p_relato: r.id, p_tema: tema });
+      if (t.error) { btn.disabled = false; btn.textContent = "Salvar e avisar"; return aviso(av, "erro", erroAmigavel(t.error)); }
+      if (soTema) { fecharJanela(); aoMudar?.(); return; }
+    }
     // Só comentário, sem mudar a situação nem a ação
     const soComentario = status === r.status && acao === (r.acao || "");
     const { data, error } = await supabase.rpc("atualizar_relato", soComentario

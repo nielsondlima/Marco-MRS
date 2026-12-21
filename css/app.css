@@ -112,3 +112,11 @@ button.jogo-card:after{content:"";position:absolute;right:-18px;bottom:-22px;wid
 .radio{display:flex;flex-direction:column;gap:2px;background:linear-gradient(90deg,#FFF8B7,#FFFDE8);color:#00163D;border-left:6px solid #00245E;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:15px}.radio .mut{color:#4A5A75;font-size:12px}
 .chamada{backdrop-filter:blur(4px);box-shadow:0 6px 18px rgba(0,0,0,.25);font-size:15px}
 .jogo-tela.baixa canvas{height:min(30vh,220px)}
+/* ===== Indicadores da Gestão ===== */
+@media(min-width:900px){.tiles.ind-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.ind-coord{padding:12px 0;border-top:1px solid var(--line)}.ind-coord:first-child{border-top:0}
+@media(min-width:900px){.ind-coords{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:0 28px}.ind-coord,.ind-coord:first-child{border-top:1px solid var(--line);margin-top:10px}}
+.ind-barra{display:grid;grid-template-columns:minmax(84px,34%) minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:14px;margin-top:10px}.ind-barra b{text-align:right;font-variant-numeric:tabular-nums}
+.ind-trilho{height:12px;background:var(--bg);border-radius:0 4px 4px 0;overflow:hidden}.ind-trilho i{display:block;height:100%;background:var(--blue);border-radius:0 4px 4px 0}
+.ind-nota{font-size:12px;margin-left:calc(34% + 10px)}.ind-linha{padding:7px 0;border-top:1px solid var(--line)}
+.ind-rolagem{overflow-x:auto}.ind-tabela{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}.ind-tabela th{color:var(--mut);font-weight:600}.ind-tabela th,.ind-tabela td{text-align:right;padding:8px 6px;border-top:1px solid var(--line)}.ind-tabela thead th{border-top:0}.ind-tabela th:first-child,.ind-tabela td:first-child{text-align:left}

@@ -15,11 +15,11 @@ Aplicativo para interação da gestão com os colaboradores, fortalecendo a cult
 
 - `supabase/schema.sql`: estrutura do banco (rodar uma vez).
 - `supabase/002_piloto.sql`, `supabase/003_cargo_equipe.sql`, `supabase/004_pontos_automaticos.sql`,
-  `supabase/005_privacidade.sql`, `supabase/006_relatos_reconhecimento.sql`, `supabase/007_entrega_resgates.sql` e `supabase/008_jogos.sql`: ajustes (rodar uma vez cada, nessa ordem).
+  `supabase/005_privacidade.sql`, `supabase/006_relatos_reconhecimento.sql`, `supabase/007_entrega_resgates.sql`, `supabase/008_jogos.sql` e `supabase/009_indicadores.sql`: ajustes (rodar uma vez cada, nessa ordem).
 - `privacidade.html`: aviso de privacidade (LGPD). Ao mudar o texto, troque `AVISO_VERSAO` em `js/supabase.js`.
 - `js/app.js`: abertura do app e navegação; `js/colaborador.js`: início, missões, carteira e perfil;
   `js/loja.js`: loja; `js/painel.js`: painel de gestão; `js/diario.js`: check-in e quiz do dia;
-  `js/jogo-circulacao.js` e `js/jogo-amv.js`: jogos (desenhos em `js/jogo-arte.js`; `js/jogo-vagoes.js` está fora do menu por enquanto); `js/relatos.js`: relatos de segurança; `js/mural.js`: mural de reconhecimentos.
+  `js/jogo-circulacao.js` e `js/jogo-amv.js`: jogos (desenhos em `js/jogo-arte.js`; `js/jogo-vagoes.js` está fora do menu por enquanto); `js/relatos.js`: relatos de segurança; `js/indicadores.js`: indicadores da Gestão; `js/mural.js`: mural de reconhecimentos.
 - `PILOTO.md`: passo a passo para colocar no ar e roteiro de teste.
 
 ## Bitolinhas automáticas (sem aprovação)
@@ -43,6 +43,14 @@ Aplicativo para interação da gestão com os colaboradores, fortalecendo a cult
 - **Retorno na validação:** ao validar uma missão, a Staff pode deixar um comentário que a pessoa vê em *Início → Retorno da equipe*.
 - **Mural de reconhecimentos** (*Início*): a Staff (ao validar), a Gestão (na boa prática) e quem trata um relato podem destacar a pessoa
   no mural da coordenação, com primeiro nome e inicial. Os colegas aplaudem.
+
+## Indicadores da Gestão
+
+- *Painel → Indicadores* (Gestão e Admin): adesão por coordenação (check-in, missões, quiz e jogos), relatos em aberto e fechados,
+  riscos que mais aparecem e tempo médio até fechar, em 7, 30 ou 90 dias ou desde o início.
+- A Gestão recebe só a própria coordenação; o Admin vê todas e pode filtrar. O banco confere isso e devolve só números, sem nomes.
+- **Tema do risco:** quem relata pode escolher (AMV, queda, sinalização...) e quem trata o relato pode corrigir. É a base dos riscos que mais aparecem.
+  A lista fica em `TEMAS` (`js/relatos.js`) e em `supabase/009_indicadores.sql`.
 
 ## Loja: entrega dos resgates
 
