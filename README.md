@@ -14,7 +14,9 @@ Aplicativo para interação da gestão com os colaboradores, fortalecendo a cult
 ## Arquivos
 
 - `supabase/schema.sql`: estrutura do banco (rodar uma vez).
-- `supabase/002_piloto.sql`, `supabase/003_cargo_equipe.sql` e `supabase/004_pontos_automaticos.sql`: ajustes (rodar uma vez cada, nessa ordem).
+- `supabase/002_piloto.sql`, `supabase/003_cargo_equipe.sql`, `supabase/004_pontos_automaticos.sql` e
+  `supabase/005_privacidade.sql`: ajustes (rodar uma vez cada, nessa ordem).
+- `privacidade.html`: aviso de privacidade (LGPD). Ao mudar o texto, troque `AVISO_VERSAO` em `js/supabase.js`.
 - `js/app.js`: abertura do app e navegação; `js/colaborador.js`: início, missões, carteira e perfil;
   `js/loja.js`: loja; `js/painel.js`: painel de gestão; `js/diario.js`: check-in e quiz do dia;
   `js/jogo.js`: jogo Olho na Via.
@@ -27,3 +29,13 @@ Aplicativo para interação da gestão com os colaboradores, fortalecendo a cult
   Staff, Gestão e Admin criam e editam as perguntas em *Painel → Quiz e pontos*.
 - **Jogo Olho na Via:** inspirado no Shisa Kanko (apontar e falar) das ferrovias japonesas. A 1ª partida do dia vale Bitolinhas; as outras são treino.
 - **Teto diário:** a soma de check-in, quiz e jogo tem um limite por dia. O Admin ajusta os valores no mesmo painel.
+
+## Privacidade (LGPD)
+
+- **Aviso de privacidade** (`privacidade.html`): quais dados, para quê, quem vê, prazo de guarda e direitos.
+  No cadastro a pessoa marca que leu; quem já tinha cadastro confirma no próximo acesso. O banco guarda a versão e a data.
+- **Perfil → Privacidade:** a pessoa vê e baixa os próprios dados e pede correção, informação ou exclusão.
+- **Painel → Privacidade (LGPD)** (Admin): responde os pedidos, exclui os dados de quem pediu (nome, e-mail, nascimento,
+  textos e fotos saem; as Bitolinhas ficam sem identificação) e apaga as fotos 90 dias depois da avaliação.
+- **Fotos:** a tela de envio orienta a fotografar só o local, o equipamento ou o EPI. O app redesenha a foto antes de enviar,
+  o que tira a localização do GPS e os outros dados escondidos do arquivo.

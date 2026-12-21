@@ -107,6 +107,7 @@ function abrirMissao(m) {
     corpo = `${m.recusada ? `<div class="aviso erro" style="display:block">Seu último envio foi recusado${m.recusada.motivo_recusa ? `: ${h(m.recusada.motivo_recusa)}` : "."} Você pode enviar de novo.</div>` : ""}
       <label for="foto">Foto da evidência${m.exige_evidencia ? " (obrigatória)" : " (opcional)"}</label>
       <input id="foto" type="file" accept="image/*" capture="environment">
+      <div class="mut" style="margin-top:6px">📷 Fotografe só o local, o equipamento ou o EPI. Não inclua rostos de colegas, crachás, documentos, placas nem telas de sistemas.</div>
       <label for="desc">Descrição</label><textarea rows="3" id="desc" placeholder="Conte o que foi feito"></textarea>
       <button id="enviar" style="width:100%;margin-top:12px">Enviar missão</button>`;
   } else if (sit === "enviada") {
@@ -161,10 +162,11 @@ export async function telaCarteira(main) {
 
 // ---------- Perfil ----------
 export async function telaPerfil(main) {
-  const [pts, rk, conc] = await Promise.all([
+  const [pts, rk, conc, ped] = await Promise.all([
     meusPontos(),
     supabase.rpc("ranking"),
     supabase.from("missoes_concluidas").select("id", { count: "exact", head: true }).eq("colaborador_id", S.user.id).eq("status", "validada"),
+    supabase.from("solicitacoes_privacidade").select("*").eq("perfil_id", S.user.id).order("criado_em", { ascending: false }),
   ]);
   const p = S.perfil, nv = nivel(pts.ganho);
   const ini = p.nome_completo.split(" ").filter(Boolean);
@@ -176,12 +178,107 @@ export async function telaPerfil(main) {
     <div class="card"><b>${nv.nome}</b><div class="light"><div class="rail"><i style="width:${nv.pct}%"></i></div></div>
       <div class="mut">${fmt(pts.ganho)} Bitolinhas conquistadas · ${fmt(conc.count || 0)} missões concluídas</div>
       ${nv.proximo ? `<div class="mut">Faltam ${fmt(nv.falta)} para ${nv.proximo}</div>` : ""}</div>
+    ${cardPrivacidade(ped.error ? null : ped.data)}
     <div class="card"><button class="sec" id="sair" style="width:100%">Sair</button></div>
   </div>
   <div class="card"><h3>Ranking de participação</h3><div class="mut">Reconhece engajamento em prevenção, sem incentivar pressa ou omissão.</div>
     ${ranking ? (ranking.length ? ranking.map(r => `<div class="row ${r.sou_eu ? "me" : ""}" style="padding:8px;border-radius:10px"><span>${r.posicao}. ${h(r.nome)}${r.sou_eu ? " (você)" : ""}</span><b>${fmt(r.pontos)}</b></div>`).join("") : '<div class="vazio">Ainda sem participantes.</div>')
       : '<div class="vazio">Ranking indisponível no momento.</div>'}</div></div>`;
   main.querySelector("#sair").addEventListener("click", sair);
+  main.querySelector("#meus-dados")?.addEventListener("click", verMeusDados);
+  main.querySelectorAll("[data-pedido]").forEach(b => b.addEventListener("click", () => fazerPedido(b.dataset.pedido, main)));
+}
+
+// ---------- Privacidade (LGPD) ----------
+const TIPOS_PEDIDO = {
+  acesso: ["Pedir informações sobre os meus dados", "Conte o que você quer saber (por exemplo, quem viu os seus dados ou uma cópia completa)."],
+  correcao: ["Corrigir os meus dados", "Diga qual dado está errado e qual é o certo."],
+  exclusao: ["Excluir os meus dados", "Ao excluir, o seu acesso é encerrado e as suas fotos, textos e dados de cadastro são apagados. As Bitolinhas não utilizadas são perdidas."],
+};
+
+function cardPrivacidade(pedidos) {
+  const lista = (pedidos || []).map(p => `<div class="row" style="margin-top:8px;align-items:flex-start"><div><b style="font-size:15px">${h(TIPOS_PEDIDO[p.tipo]?.[0] || p.tipo)}</b>
+      <div class="mut">${dataCurta(p.criado_em)}${p.resposta ? ` · ${h(p.resposta)}` : ""}</div></div>
+      <span class="tag ${p.status === "concluida" ? "c" : "p"}">${p.status === "concluida" ? "Concluído" : "Em análise"}</span></div>`).join("");
+  return `<div class="card"><h3>Privacidade</h3>
+    <div class="mut">Veja quais dados o Marco tem sobre você e peça correção ou exclusão quando quiser.</div>
+    <div class="acoes"><a href="privacidade.html" target="_blank" rel="noopener" style="color:var(--blue);align-self:center;font-weight:600">Aviso de privacidade</a></div>
+    <div class="acoes"><button class="peq sec" id="meus-dados">Ver e baixar meus dados</button>
+      <button class="peq sec" data-pedido="correcao">Corrigir dados</button>
+      <button class="peq sec" data-pedido="acesso">Tirar dúvida</button>
+      <button class="peq perigo" data-pedido="exclusao">Excluir meus dados</button></div>
+    ${lista ? `<div style="margin-top:10px"><b style="font-size:14px">Meus pedidos</b>${lista}</div>` : ""}</div>`;
+}
+
+async function meusDadosCompletos() {
+  const eu = S.user.id;
+  const busca = (tabela, sel = "*") => supabase.from(tabela).select(sel).eq("colaborador_id", eu).then(r => r.data || []);
+  const [missoes, pontos, checkins, quiz, jogo, resgates, pedidos] = await Promise.all([
+    busca("missoes_concluidas", "enviada_em, status, evidencia_texto, evidencia_url, motivo_recusa, validada_em, missoes(titulo)"),
+    busca("pontos", "criado_em, quantidade, origem, motivo"),
+    busca("checkins", "dia, sequencia, pontos"),
+    busca("quiz_respostas", "dia, acertou, pontos"),
+    busca("jogo_partidas", "dia, acertos, total, pontos"),
+    busca("resgates", "criado_em, status, recompensas(nome)"),
+    supabase.from("solicitacoes_privacidade").select("criado_em, tipo, mensagem, status, resposta").eq("perfil_id", eu).then(r => r.data || []),
+  ]);
+  const p = S.perfil;
+  return {
+    gerado_em: new Date().toISOString(),
+    cadastro: {
+      nome_completo: p.nome_completo, email: p.email, data_nascimento: p.data_nascimento,
+      coordenacao: p.coordenacoes?.nome || null, cargo: p.cargos?.nome || null, perfil: PAPEIS[p.papel], situacao: p.situacao,
+      cadastrado_em: p.criado_em, aviso_privacidade_versao: p.aviso_privacidade_versao || null, aviso_privacidade_lido_em: p.aviso_privacidade_em || null,
+    },
+    missoes_enviadas: missoes.map(m => ({ ...m, missao: m.missoes?.titulo, missoes: undefined, foto: m.evidencia_url ? "sim" : "não", evidencia_url: undefined })),
+    bitolinhas: pontos, checkins, quiz, jogo,
+    resgates: resgates.map(r => ({ ...r, recompensa: r.recompensas?.nome, recompensas: undefined })),
+    pedidos_de_privacidade: pedidos,
+  };
+}
+
+async function verMeusDados() {
+  const p = S.perfil;
+  const linha = (rot, val) => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="mut">${rot}</span><b style="text-align:right">${h(val || "—")}</b></div>`;
+  const el = abrirJanela(`<h3>Meus dados</h3><div class="mut" style="margin-bottom:8px">É isto que o Marco guarda no seu cadastro. As missões, Bitolinhas, check-ins, quiz, jogo e resgates vão no arquivo para baixar.</div>
+    ${linha("Nome", p.nome_completo)}${linha("E-mail", p.email)}${linha("Nascimento", p.data_nascimento ? dataCurta(p.data_nascimento) : "")}
+    ${linha("Coordenação", p.coordenacoes?.nome)}${linha("Cargo", p.cargos?.nome)}${linha("Perfil", PAPEIS[p.papel])}
+    ${linha("Cadastro em", dataCurta(p.criado_em))}${linha("Aviso de privacidade lido em", p.aviso_privacidade_em ? dataCurta(p.aviso_privacidade_em) : "")}
+    <div class="aviso" id="aviso-dados"></div>
+    <button id="baixar" style="width:100%;margin-top:14px">Baixar todos os meus dados</button>
+    <button class="sec" data-fechar style="width:100%;margin-top:8px">Fechar</button>`);
+  el.querySelector("#baixar").addEventListener("click", async e => {
+    e.target.disabled = true;
+    try {
+      const dados = await meusDadosCompletos();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" }));
+      Object.assign(document.createElement("a"), { href: url, download: `meus-dados-marco-${hojeBR()}.json` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (err) { aviso(el.querySelector("#aviso-dados"), "erro", erroAmigavel(err)); }
+    e.target.disabled = false;
+  });
+}
+
+function fazerPedido(tipo, main) {
+  const [titulo, ajuda] = TIPOS_PEDIDO[tipo];
+  const el = abrirJanela(`<h3>${titulo}</h3><div class="mut">${ajuda}</div>
+    <label for="msg-pedido">${tipo === "exclusao" ? "Motivo (opcional)" : "Mensagem"}</label><textarea id="msg-pedido" rows="3"></textarea>
+    ${tipo === "exclusao" ? '<label class="chk"><input type="checkbox" id="conf-exclusao"> Entendi que vou perder o acesso ao Marco.</label>' : ""}
+    <div class="mut" style="margin-top:6px">O pedido vai para a administração do programa e é respondido em até 15 dias. Você acompanha a resposta aqui no Perfil.</div>
+    <div class="aviso" id="aviso-pedido"></div>
+    <button id="enviar-pedido" class="${tipo === "exclusao" ? "perigo" : ""}" style="width:100%;margin-top:12px">Enviar pedido</button>
+    <button class="sec" data-fechar style="width:100%;margin-top:8px">Voltar</button>`);
+  el.querySelector("#enviar-pedido").addEventListener("click", async e => {
+    const av = el.querySelector("#aviso-pedido");
+    const mensagem = el.querySelector("#msg-pedido").value.trim();
+    if (tipo !== "exclusao" && !mensagem) return aviso(av, "erro", "Escreva a sua mensagem.");
+    if (tipo === "exclusao" && !el.querySelector("#conf-exclusao").checked) return aviso(av, "erro", "Confirme que entendeu que vai perder o acesso.");
+    e.target.disabled = true;
+    const { error } = await supabase.from("solicitacoes_privacidade").insert({ perfil_id: S.user.id, tipo, mensagem: mensagem || null });
+    if (error) { e.target.disabled = false; return aviso(av, "erro", erroAmigavel(error)); }
+    fecharJanela();
+    telaPerfil(main);
+  });
 }
 
 export { dataCurta };

@@ -75,16 +75,21 @@ export function abrirJanela(html) {
 }
 export function fecharJanela() { document.getElementById("janela")?.remove(); }
 
-// Reduz a foto do celular antes de enviar (máx. 1600 px, JPEG)
+// Reduz a foto do celular antes de enviar (máx. 1600 px, JPEG).
+// Redesenhar a foto também tira os dados escondidos do arquivo (EXIF), como a localização do GPS.
+// Por isso a foto original nunca é enviada: se não der para ler, a pessoa tira outra.
+const ERRO_FOTO = "Não foi possível ler esta foto. Tire outra pela câmera ou escolha uma foto em JPG ou PNG.";
 export async function reduzirFoto(arquivo) {
   const img = await createImageBitmap(arquivo).catch(() => null);
-  if (!img) return arquivo;
+  if (!img) throw new Error(ERRO_FOTO);
   const escala = Math.min(1, 1600 / Math.max(img.width, img.height));
   const c = document.createElement("canvas");
   c.width = Math.round(img.width * escala);
   c.height = Math.round(img.height * escala);
   c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-  return await new Promise(r => c.toBlob(b => r(b || arquivo), "image/jpeg", 0.8));
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.8));
+  if (!blob) throw new Error(ERRO_FOTO);
+  return blob;
 }
 
 // Nível pelo total de Bitolinhas conquistadas

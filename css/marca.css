@@ -38,6 +38,10 @@ button:disabled{opacity:.6;cursor:default}
 .aviso.erro{display:block;background:#FDECEC;color:var(--erro)}
 .aviso.sucesso{display:block;background:#E6F5EF;color:var(--verde)}
 .aviso.info{display:block;background:var(--amarelo-claro);color:var(--marinho-escuro)}
+.privacidade{margin-top:20px;padding:14px;background:#F0F4FB;border-radius:10px;font-size:14px}
+.privacidade p{margin:6px 0 8px;color:var(--mudo)}
+label.ciente{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px;margin-top:14px}
+label.ciente input{width:22px;height:22px;flex:none;margin:1px 0 0;padding:0}
 .rodape{text-align:center;margin-top:20px;font-size:15px}
 a:focus-visible,button:focus-visible{outline:3px solid rgba(0,78,189,.4);outline-offset:2px}
 /* Celular */
