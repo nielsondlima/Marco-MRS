@@ -83,14 +83,27 @@ async function secCadastros(el, recarregar) {
         <div class="mut">${p.papel === "colaborador" ? h(p.cargos?.nome || "Sem cargo") : "Equipe de gestão"} · ${h(p.coordenacoes?.nome || "Sem coordenação")}</div>
         <div class="mut">${h(p.email)} · nasc. ${dataCurta(p.data_nascimento)} · cadastro ${dataCurta(p.criado_em)}</div></div>
         <span class="tag ${p.papel === "colaborador" ? "n" : "d"}">${PAPEIS[p.papel]}</span></div>
-      <div class="acoes">${p.situacao === "aguardando_liberacao" ? `<button class="peq" data-liberar="${p.id}">Liberar acesso</button>` : ""}
+      <div class="acoes">${p.situacao === "aguardando_liberacao" ? `<button class="peq" data-liberar="${p.id}">Liberar acesso</button><button class="peq perigo" data-recusar-cad="${p.id}">Recusar</button>` : ""}
         ${p.id !== S.user.id ? `<button class="peq sec" data-editar="${p.id}">Editar perfil</button>` : '<span class="mut">Este é você</span>'}</div></div>`).join("")
       || '<div class="vazio">Ninguém nesta lista.</div>';
     on(el, "[data-liberar]", "click", async e => {
       const b = e.currentTarget; b.disabled = true;
-      const { error } = await supabase.from("perfis").update({ situacao: "ativo", liberado_por: S.user.id }).eq("id", b.dataset.liberar);
-      if (error) { b.disabled = false; return aviso(q(el, "#aviso-cad"), "erro", erroAmigavel(error)); }
+      const { data: ok, error } = await supabase.from("perfis").update({ situacao: "ativo", liberado_por: S.user.id }).eq("id", b.dataset.liberar).select("id");
+      if (error || !ok?.length) { b.disabled = false; return aviso(q(el, "#aviso-cad"), "erro", error ? erroAmigavel(error) : "Você não tem permissão para liberar este cadastro."); }
       recarregar();
+    });
+    // Recusar: o cadastro vai para "Inativo" e a pessoa não entra no app (dá para liberar depois em Editar perfil)
+    on(el, "[data-recusar-cad]", "click", e => {
+      const p = data.find(x => x.id === e.currentTarget.dataset.recusarCad);
+      const j = abrirJanela(`<h3>Recusar cadastro</h3><div class="mut"><b>${h(p.nome_completo)}</b> · ${h(p.email)}</div>
+        <div class="mut" style="margin-top:8px">A pessoa não vai conseguir entrar no app. O cadastro fica na lista "Inativo" e pode ser liberado depois, se for engano.</div>
+        <div class="aviso" id="aviso-rcad"></div><button class="perigo" id="ok" style="width:100%;margin-top:12px">Recusar cadastro</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Voltar</button>`);
+      q(j, "#ok").addEventListener("click", async ev => {
+        ev.target.disabled = true;
+        const { data: ok, error } = await supabase.from("perfis").update({ situacao: "inativo" }).eq("id", p.id).select("id");
+        if (error || !ok?.length) { ev.target.disabled = false; return aviso(q(j, "#aviso-rcad"), "erro", error ? erroAmigavel(error) : "Você não tem permissão para recusar este cadastro."); }
+        fecharJanela(); recarregar();
+      });
     });
     on(el, "[data-editar]", "click", e => editarPerfil(data.find(p => p.id === e.currentTarget.dataset.editar), ls, recarregar));
   };

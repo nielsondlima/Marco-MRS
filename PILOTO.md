@@ -40,6 +40,7 @@
 |---|---|---|
 | Colaborador | Abrir o site no celular e criar cadastro | Mensagem "aguarde a liberação" |
 | Staff ou Gestão | *Painel → Cadastros* → *Liberar acesso* | Colaborador passa a entrar no app |
+| Staff ou Gestão | *Painel → Cadastros* → *Recusar* em um cadastro aguardando | Cadastro vai para *Inativo* e a pessoa não entra no app |
 | Colaborador | *Missões* → "Participação no DDS" → descrição (e foto) → *Enviar* | Missão fica "Enviada para avaliação" |
 | Staff | *Painel → Validar missões* → *Validar e creditar* | Bitolinhas aparecem na carteira do colaborador |
 | Staff | Recusar um envio com motivo | Colaborador vê "Recusada" e o motivo, e pode reenviar |
