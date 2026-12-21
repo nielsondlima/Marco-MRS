@@ -14,12 +14,12 @@ Aplicativo para interação da gestão com os colaboradores, fortalecendo a cult
 ## Arquivos
 
 - `supabase/schema.sql`: estrutura do banco (rodar uma vez).
-- `supabase/002_piloto.sql`, `supabase/003_cargo_equipe.sql`, `supabase/004_pontos_automaticos.sql` e
-  `supabase/005_privacidade.sql`: ajustes (rodar uma vez cada, nessa ordem).
+- `supabase/002_piloto.sql`, `supabase/003_cargo_equipe.sql`, `supabase/004_pontos_automaticos.sql`,
+  `supabase/005_privacidade.sql` e `supabase/006_relatos_reconhecimento.sql`: ajustes (rodar uma vez cada, nessa ordem).
 - `privacidade.html`: aviso de privacidade (LGPD). Ao mudar o texto, troque `AVISO_VERSAO` em `js/supabase.js`.
 - `js/app.js`: abertura do app e navegação; `js/colaborador.js`: início, missões, carteira e perfil;
   `js/loja.js`: loja; `js/painel.js`: painel de gestão; `js/diario.js`: check-in e quiz do dia;
-  `js/jogo.js`: jogo Olho na Via.
+  `js/jogo.js`: jogo Olho na Via; `js/relatos.js`: relatos de segurança; `js/mural.js`: mural de reconhecimentos.
 - `PILOTO.md`: passo a passo para colocar no ar e roteiro de teste.
 
 ## Bitolinhas automáticas (sem aprovação)
@@ -29,6 +29,19 @@ Aplicativo para interação da gestão com os colaboradores, fortalecendo a cult
   Staff, Gestão e Admin criam e editam as perguntas em *Painel → Quiz e pontos*.
 - **Jogo Olho na Via:** inspirado no Shisa Kanko (apontar e falar) das ferrovias japonesas. A 1ª partida do dia vale Bitolinhas; as outras são treino.
 - **Teto diário:** a soma de check-in, quiz e jogo tem um limite por dia. O Admin ajusta os valores no mesmo painel.
+
+## Relatos de segurança e reconhecimento
+
+- **Relato de quase acidente ou condição insegura** (*Início → Viu um risco? Relate.*): qualquer pessoa relata o tipo, o local
+  (escrito, sem GPS), o que viu, o risco percebido e uma foto opcional. Pode marcar "Não mostrar o meu nome".
+- **Acompanhamento** (*Painel → Relatos*): Staff, Gestão (da coordenação) e Admin (todas) mudam a situação (Recebido, Em tratamento,
+  Resolvido, Encerrado), registram o que foi feito e dão retorno. Quem relatou vê cada passo e pode comentar.
+  Fechar exige um retorno, e "Resolvido" exige a ação tomada.
+- **Bitolinhas por relato:** creditadas uma vez quando o relato é aceito (Em tratamento ou Resolvido), só para a operação.
+  Relato anônimo não ganha, para que ninguém descubra quem relatou. O Admin muda o valor em *Painel → Quiz e pontos*.
+- **Retorno na validação:** ao validar uma missão, a Staff pode deixar um comentário que a pessoa vê em *Início → Retorno da equipe*.
+- **Mural de reconhecimentos** (*Início*): a Staff (ao validar), a Gestão (na boa prática) e quem trata um relato podem destacar a pessoa
+  no mural da coordenação, com primeiro nome e inicial. Os colegas aplaudem.
 
 ## Privacidade (LGPD)
 

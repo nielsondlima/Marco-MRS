@@ -24,7 +24,7 @@
 <main class="conteudo"><div class="cartao">
   <h1>Aviso de privacidade do Marco</h1>
   <!-- Ao mudar este texto, troque também AVISO_VERSAO em js/supabase.js: todos verão o aviso de novo no próximo acesso. -->
-  <p class="versao">Versão 2026-12 · Piloto</p>
+  <p class="versao">Versão 2026-12.2 · Piloto</p>
 
   <p>O Marco é o aplicativo do programa de cultura de segurança da MRS Logística S.A. Este aviso explica, de forma
     simples, quais dados seus o app usa, para quê, quem vê e como pedir correção ou exclusão, conforme a Lei Geral de
@@ -42,10 +42,12 @@
     <tr><td>Data de nascimento</td><td>Ajudar a coordenação a confirmar que o cadastro é seu antes de liberar o acesso (por exemplo, quando há nomes parecidos).</td></tr>
     <tr><td>Coordenação, cargo e perfil de acesso</td><td>Mostrar as missões da sua área e definir o que você pode fazer no app.</td></tr>
     <tr><td>Missões enviadas, descrições e fotos de evidência</td><td>Permitir que a equipe valide a missão e credite as Bitolinhas.</td></tr>
+    <tr><td>Relatos de quase acidente e condição insegura (tipo, local que você escreve, descrição, foto e comentários)</td><td>Tratar o risco relatado, dar retorno a você e acompanhar a segurança da coordenação. Se você marcar "Não mostrar o meu nome", a equipe vê o relato sem o seu nome.</td></tr>
+    <tr><td>Retornos da equipe e reconhecimentos no mural</td><td>Dar retorno sobre as suas missões e relatos e reconhecer boas práticas na sua coordenação.</td></tr>
     <tr><td>Check-in, respostas do quiz, partidas do jogo, Bitolinhas e resgates</td><td>Calcular o seu saldo, o seu nível, o ranking e entregar as recompensas.</td></tr>
     <tr><td>Data e hora de cada ação</td><td>Controlar prazos das missões e o limite diário de Bitolinhas.</td></tr>
   </table>
-  <p>O app não usa a sua localização, não acessa os seus contatos e não usa os dados para avaliação de desempenho,
+  <p>O app não usa a sua localização (o local de um relato é só o que você escreve), não acessa os seus contatos e não usa os dados para avaliação de desempenho,
     disciplina ou decisões automáticas sobre você. A participação no programa é voluntária.</p>
 
   <h2>Por que a MRS pode usar esses dados</h2>
@@ -55,23 +57,26 @@
   <h2>Quem vê os seus dados</h2>
   <ul>
     <li><b>Você</b> vê tudo o que é seu: perfil, missões, Bitolinhas e pedidos.</li>
-    <li><b>Colegas da sua coordenação</b> veem no ranking só o seu primeiro nome, a inicial do sobrenome e o total de Bitolinhas.</li>
+    <li><b>Colegas da sua coordenação</b> veem no ranking só o seu primeiro nome, a inicial do sobrenome e o total de Bitolinhas.
+      No mural de reconhecimentos aparecem o seu primeiro nome, a inicial do sobrenome e a mensagem de reconhecimento escrita pela equipe.</li>
     <li><b>Staff e Gestão da sua coordenação</b> veem o seu cadastro (nome, e-mail, data de nascimento, cargo) para liberar o acesso,
-      e as missões enviadas, com descrição e foto, para validar e acompanhar a participação.</li>
+      e as missões enviadas, com descrição e foto, para validar e acompanhar a participação. Também veem os relatos da coordenação
+      (sem o seu nome, se você pediu) para tratar os riscos.</li>
     <li><b>Administradores do programa</b> veem os dados de todas as coordenações, para operar o app.</li>
   </ul>
   <p>Os dados não são vendidos nem compartilhados com outras empresas, exceto os fornecedores que hospedam o app:
     o Supabase (banco de dados, login e fotos) e o GitHub (páginas do site). Esses serviços podem guardar dados em
     servidores fora do Brasil; nesse caso, a transferência segue as regras da LGPD para transferência internacional.</p>
 
-  <h2>Fotos das missões</h2>
+  <h2>Fotos das missões e dos relatos</h2>
   <p>Fotografe só o local, o equipamento ou o EPI. Não inclua rostos de colegas, crachás, documentos, placas de veículos
     nem telas de sistemas. O app reduz a foto antes de enviar e remove as informações escondidas do arquivo, como a
-    localização do GPS. As fotos ficam em uma pasta privada, e só quem pode validar a missão consegue abri-las.</p>
+    localização do GPS. As fotos ficam em uma pasta privada, e só quem pode validar a missão ou tratar o relato consegue abri-las.</p>
 
   <h2>Por quanto tempo os dados ficam guardados</h2>
   <ul>
     <li><b>Fotos de evidência:</b> apagadas 90 dias depois que a missão é avaliada. A missão continua no histórico, sem a foto.</li>
+    <li><b>Fotos dos relatos:</b> apagadas 90 dias depois que o relato é fechado. O relato continua no histórico de segurança, sem a foto.</li>
     <li><b>Demais dados:</b> enquanto você participar do programa. Se você sair do programa, se desligar da MRS ou o piloto
       terminar sem continuidade, os dados são excluídos ou tornados anônimos em até 6 meses.</li>
   </ul>

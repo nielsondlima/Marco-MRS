@@ -5,7 +5,8 @@
 1. **Rodar os ajustes do banco.** No Supabase, abra *SQL Editor*, clique em *New query*, cole todo o conteúdo de
    `supabase/002_piloto.sql` e clique em *Run*. Deve aparecer "Success". Depois faça o mesmo com
    `supabase/003_cargo_equipe.sql`, `supabase/004_pontos_automaticos.sql` (check-in, quiz e jogo) e, por último,
-   `supabase/005_privacidade.sql` (aviso de privacidade e pedidos de dados).
+   `supabase/005_privacidade.sql` (aviso de privacidade e pedidos de dados) e
+   `supabase/006_relatos_reconhecimento.sql` (relatos de segurança, retorno da gestão e mural).
    Todos podem rodar de novo sem problema.
 2. **Ligar o site.** No GitHub, em *Settings → Pages*, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`, e salve.
    Em 1 ou 2 minutos o app fica em `https://nielsondlima.github.io/Marco-MRS/` (com letras maiúsculas, igual ao nome do repositório).
@@ -53,6 +54,12 @@
 | Colaborador | *Início → Quiz → Responder* | Acerto credita na hora e mostra a explicação |
 | Colaborador | *Início → Jogo Olho na Via* | 1ª partida do dia credita; as seguintes são treino |
 | Staff | *Painel → Quiz e pontos → Nova pergunta* | Pergunta entra no sorteio do quiz |
+| Colaborador | *Início → Relatar agora* → tipo, local, descrição (e foto) → *Enviar relato* | Relato aparece em "Viu um risco? Relate." como *Recebido* |
+| Colaborador | Enviar outro relato marcando "Não mostrar o meu nome" | Na gestão o relato aparece como *Anônimo* |
+| Staff ou Gestão | *Painel → Relatos* → abrir → *Em tratamento* + retorno → *Salvar e avisar* | Quem relatou vê o retorno e ganha Bitolinhas (o anônimo não) |
+| Staff ou Gestão | Fechar como *Resolvido* com a ação tomada e marcar o mural | Relato fecha e aparece no *Mural de reconhecimentos* |
+| Staff | *Validar missões* → *Validar e creditar* com retorno e mural marcados | Pessoa vê o retorno em *Início* e o destaque no mural |
+| Colegas | *Início → Mural* → 👏 | O número de aplausos sobe |
 | Todos | *Perfil* | Nível, missões concluídas e ranking da coordenação |
 
 ## 3. O que cada perfil pode fazer

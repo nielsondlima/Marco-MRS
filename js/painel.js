@@ -2,10 +2,12 @@
 import { supabase } from "./supabase.js";
 import { S, carregarPerfil } from "./app.js";
 import { secEquipe } from "./equipe.js";
+import { secRelatos } from "./relatos.js";
 import { h, fmt, quando, dataCurta, FREQ, PAPEIS, SITUACOES, aviso, erroAmigavel, abrirJanela, fecharJanela } from "./ui.js";
 
 const SECOES = {
   equipe: { nome: "Minha equipe", papeis: ["admin", "gestao", "staff"], tela: secEquipe },
+  relatos: { nome: "Relatos", papeis: ["admin", "gestao", "staff"], tela: secRelatos },
   cadastros: { nome: "Cadastros", papeis: ["admin", "gestao", "staff"], tela: secCadastros },
   missoes: { nome: "Missões", papeis: ["admin", "gestao", "staff"], tela: secMissoes },
   validacao: { nome: "Validar missões", papeis: ["admin", "staff"], tela: secValidacao },
@@ -39,14 +41,15 @@ async function contadores() {
     return count || 0;
   };
   const p = S.perfil.papel;
-  const [cad, mis, val, res, priv] = await Promise.all([
+  const [cad, mis, val, res, priv, rel] = await Promise.all([
     n("perfis", { situacao: "aguardando_liberacao" }),
     p === "admin" ? n("missoes", { status: "aguardando_aprovacao" }) : 0,
     p === "admin" || p === "staff" ? n("missoes_concluidas", { status: "enviada" }) : 0,
     p === "admin" ? n("resgates", { status: "solicitado" }) : 0,
     p === "admin" ? n("solicitacoes_privacidade", { status: "aberta" }) : 0,
+    supabase.rpc("relatos_abertos").then(r => r.data || 0),
   ]);
-  return { cadastros: cad, missoes: mis, validacao: val, loja: res, privacidade: priv };
+  return { cadastros: cad, missoes: mis, validacao: val, loja: res, privacidade: priv, relatos: rel };
 }
 
 export async function telaPainel(main) {
@@ -240,6 +243,7 @@ async function secValidacao(el, recarregar) {
   if (pend.error) throw pend.error;
   const cartao = (c, acoes) => `<div><div class="row"><div><b>${h(c.missoes?.titulo)}</b><div class="mut">${h(c.perfis?.nome_completo)}${ehAdmin() ? ` · ${h(c.perfis?.coordenacoes?.nome || "")}` : ""} · ${quando(c.enviada_em)}</div></div><span class="pts">+${fmt(c.missoes?.pontos)}</span></div>
     ${c.evidencia_texto ? `<div style="margin-top:6px">${h(c.evidencia_texto)}</div>` : ""}
+    ${!acoes && c.comentario ? `<div class="mut" style="margin-top:4px">💬 ${h(c.comentario)}</div>` : ""}
     ${c.evidencia_url ? `<img class="foto" alt="Foto da evidência" data-foto="${h(c.evidencia_url)}">` : '<div class="mut">Sem foto.</div>'}
     ${acoes ? `<div class="acoes"><button class="peq" data-validar="${c.id}">Validar e creditar</button><button class="peq perigo" data-recusar="${c.id}">Recusar</button></div>`
       : `<div class="mut">${c.status === "validada" ? "✓ Validada" : "✗ Recusada"}${c.motivo_recusa ? `: ${h(c.motivo_recusa)}` : ""} · ${quando(c.validada_em)}</div>`}</div>`;
@@ -251,15 +255,32 @@ async function secValidacao(el, recarregar) {
     const { data } = await supabase.storage.from("evidencias").createSignedUrl(img.dataset.foto, 3600);
     if (data?.signedUrl) img.src = data.signedUrl; else img.replaceWith(Object.assign(document.createElement("div"), { className: "mut", textContent: "Foto indisponível." }));
   });
-  on(el, "[data-validar]", "click", async e => {
-    const b = e.currentTarget; b.disabled = true;
-    const { error } = await supabase.from("missoes_concluidas").update({ status: "validada" }).eq("id", b.dataset.validar);
-    if (error) { b.disabled = false; return aviso(q(el, "#aviso-val"), "erro", erroAmigavel(error)); }
-    recarregar();
+  // Validar: pode deixar um retorno para a pessoa e reconhecer no mural da coordenação
+  on(el, "[data-validar]", "click", e => {
+    const c = pend.data.find(x => x.id == e.currentTarget.dataset.validar);
+    const nome = c.perfis?.nome_completo?.split(" ")[0] || "";
+    const j = abrirJanela(`<h3>Validar missão</h3><div class="mut"><b>${h(c.missoes?.titulo)}</b> · ${h(c.perfis?.nome_completo)} · +${fmt(c.missoes?.pontos)} Bitolinhas</div>
+      <label for="v-coment">Retorno para ${h(nome || "a pessoa")} (opcional)</label><textarea id="v-coment" rows="3" maxlength="500" placeholder="Ex.: Ótima evidência, obrigado por abrir o CRP!"></textarea>
+      <label class="chk"><input type="checkbox" id="v-mural"> Reconhecer no mural da coordenação</label>
+      <div class="mut">O mural mostra o primeiro nome e a inicial do sobrenome, com o seu retorno (ou o nome da missão), para toda a coordenação.</div>
+      <div class="aviso" id="aviso-v"></div><button id="ok" style="width:100%;margin-top:12px">Validar e creditar</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Voltar</button>`);
+    q(j, "#ok").addEventListener("click", async ev => {
+      const b = ev.currentTarget, comentario = q(j, "#v-coment").value.trim();
+      b.disabled = true;
+      const mud = { status: "validada" };
+      if (comentario) mud.comentario = comentario;
+      const { error } = await supabase.from("missoes_concluidas").update(mud).eq("id", c.id);
+      if (error) { b.disabled = false; return aviso(q(j, "#aviso-v"), "erro", /comentario/.test(error.message) ? "Rode o supabase/006_relatos_reconhecimento.sql para guardar o retorno." : erroAmigavel(error)); }
+      if (q(j, "#v-mural").checked) {
+        const m = await supabase.rpc("reconhecer", { p_origem: "missao", p_ref: c.id, p_texto: comentario || `Missão "${c.missoes?.titulo}" concluída.` });
+        if (m.error) { b.textContent = "Validada"; return aviso(q(j, "#aviso-v"), "erro", "A missão foi validada, mas o mural não: " + erroAmigavel(m.error)); }
+      }
+      fecharJanela(); recarregar();
+    });
   });
   on(el, "[data-recusar]", "click", e => {
     const id = e.currentTarget.dataset.recusar;
-    const j = abrirJanela(`<h3>Recusar envio</h3><label for="motivo">Motivo (a pessoa vai ver)</label><textarea id="motivo" rows="3" placeholder="Ex.: a foto não mostra o CRP"></textarea>
+    const j = abrirJanela(`<h3>Recusar envio</h3><label for="motivo">Motivo (a pessoa vai ver)</label><textarea id="motivo" rows="3" maxlength="500" placeholder="Ex.: a foto não mostra o CRP. Tire outra mostrando o número."></textarea>
       <div class="aviso" id="aviso-rec"></div><button id="ok" style="width:100%;margin-top:12px">Recusar envio</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Voltar</button>`);
     q(j, "#ok").addEventListener("click", async ev => {
       ev.target.disabled = true;
@@ -281,6 +302,8 @@ async function secBoaPratica(el, recarregar) {
       <label for="bp-pessoa">Pessoa</label><select id="bp-pessoa"><option value="">Escolha...</option>${pes.data.map(p => `<option value="${p.id}">${h(p.nome_completo)}${ehAdmin() ? ` (${h(p.coordenacoes?.nome || "")})` : ""}</option>`).join("")}</select>
       <div class="form2"><div><label for="bp-qtd">Bitolinhas</label><input id="bp-qtd" type="number" min="1" step="1" value="50" inputmode="numeric"></div><div></div></div>
       <label for="bp-motivo">Motivo (a pessoa vai ver)</label><input id="bp-motivo" maxlength="140" placeholder="Ex.: Parou a atividade ao perceber um risco">
+      <label class="chk"><input type="checkbox" id="bp-mural" checked> Reconhecer no mural da coordenação</label>
+      <div class="mut">O mural mostra o primeiro nome, a inicial do sobrenome e o motivo para toda a coordenação.</div>
       <div class="aviso" id="aviso-bp"></div><button id="bp-ok" style="margin-top:14px">Creditar Bitolinhas</button></div>
     <div class="card"><h3>Reconhecimentos recentes</h3><div class="lista">${(rec.data || []).map(p => `<div class="row"><div>${h(p.perfis?.nome_completo)}<div class="mut">${h(p.motivo)} · ${quando(p.criado_em)}</div></div><b class="pos">+${fmt(p.quantidade)}</b></div>`).join("") || '<div class="vazio">Nenhum ainda.</div>'}</div></div>`;
   q(el, "#bp-ok").addEventListener("click", async e => {
@@ -291,8 +314,12 @@ async function secBoaPratica(el, recarregar) {
     if (!dados.motivo) return aviso(av, "erro", "Informe o motivo.");
     dados.motivo = "Boa prática: " + dados.motivo;
     e.target.disabled = true;
-    const { error } = await supabase.from("pontos").insert(dados);
+    const { data: novo, error } = await supabase.from("pontos").insert(dados).select("id").single();
     if (error) { e.target.disabled = false; return aviso(av, "erro", erroAmigavel(error)); }
+    if (q(el, "#bp-mural").checked) {
+      const m = await supabase.rpc("reconhecer", { p_origem: "boa_pratica", p_ref: novo.id, p_texto: dados.motivo.replace(/^Boa prática: /, "") });
+      if (m.error && !/Could not find|does not exist/i.test(m.error.message)) return aviso(av, "erro", "As Bitolinhas foram creditadas, mas o mural não: " + erroAmigavel(m.error));
+    }
     recarregar();
   });
 }
@@ -396,9 +423,11 @@ async function secQuiz(el, recarregar) {
         <div><label for="c-bonus">Bônus 7 dias seguidos</label><input id="c-bonus" type="number" min="0" value="${c.bonus_sequencia}"></div>
         <div><label for="c-qn">Perguntas por dia</label><input id="c-qn" type="number" min="1" max="10" value="${c.quiz_perguntas_dia}"></div>
         <div><label for="c-qp">Por acerto no quiz</label><input id="c-qp" type="number" min="0" value="${c.quiz_pontos_acerto}"></div>
-        <div><label for="c-jogo">Jogo (máximo/dia)</label><input id="c-jogo" type="number" min="0" value="${c.jogo_pontos_max}"></div></div>
+        <div><label for="c-jogo">Jogo (máximo/dia)</label><input id="c-jogo" type="number" min="0" value="${c.jogo_pontos_max}"></div>
+        ${"relato_pontos" in c ? `<div><label for="c-rel">Relato aceito</label><input id="c-rel" type="number" min="0" value="${c.relato_pontos}"></div>` : ""}</div>
+        ${"relato_pontos" in c ? '<div class="mut" style="margin-top:6px">Relato aceito: creditado quando Staff ou Gestão aceitam um relato de segurança (fora do teto diário; relato anônimo não ganha).</div>' : ""}
         <div class="aviso" id="aviso-cfg"></div><button id="c-salvar" style="margin-top:12px">Salvar valores</button>`
-      : `<div class="mut" style="margin-top:6px">Teto por dia: ${fmt(c.teto_diario)} · Check-in: ${fmt(c.checkin_pontos)} (+${fmt(c.bonus_sequencia)} a cada 7 dias seguidos) · Quiz: ${c.quiz_perguntas_dia} perguntas, ${fmt(c.quiz_pontos_acerto)} por acerto · Jogo: até ${fmt(c.jogo_pontos_max)} na 1ª partida do dia. Só o Admin muda esses valores.</div>`}</div>` : ""}
+      : `<div class="mut" style="margin-top:6px">Teto por dia: ${fmt(c.teto_diario)} · Check-in: ${fmt(c.checkin_pontos)} (+${fmt(c.bonus_sequencia)} a cada 7 dias seguidos) · Quiz: ${c.quiz_perguntas_dia} perguntas, ${fmt(c.quiz_pontos_acerto)} por acerto · Jogo: até ${fmt(c.jogo_pontos_max)} na 1ª partida do dia.${"relato_pontos" in c ? ` Relato aceito: ${fmt(c.relato_pontos)}.` : ""} Só o Admin muda esses valores.</div>`}</div>` : ""}
     <div class="card"><div class="row"><div><h3>Perguntas do quiz</h3><div class="mut">Cada pessoa recebe ${c?.quiz_perguntas_dia || 3} perguntas sorteadas por dia entre as ativas.</div></div><button class="peq" id="q-nova">Nova pergunta</button></div>
       <div class="chips" style="margin-top:12px"><button data-fq="ativas" class="${filtroQuiz === "ativas" ? "on" : ""}">Ativas (${todas.filter(p => p.ativo).length})</button><button data-fq="inativas" class="${filtroQuiz === "inativas" ? "on" : ""}">Desativadas (${todas.filter(p => !p.ativo).length})</button></div>
       <div class="aviso" id="aviso-q"></div>
@@ -417,6 +446,7 @@ async function secQuiz(el, recarregar) {
   q(el, "#c-salvar")?.addEventListener("click", async e => {
     const n = id => parseInt(q(el, id).value, 10);
     const d = { teto_diario: n("#c-teto"), checkin_pontos: n("#c-ck"), bonus_sequencia: n("#c-bonus"), quiz_perguntas_dia: n("#c-qn"), quiz_pontos_acerto: n("#c-qp"), jogo_pontos_max: n("#c-jogo"), atualizado_em: new Date().toISOString() };
+    if (q(el, "#c-rel")) d.relato_pontos = n("#c-rel");
     if (Object.values(d).some(v => typeof v === "number" && !(v >= 0))) return aviso(q(el, "#aviso-cfg"), "erro", "Use números inteiros, zero ou maiores.");
     if (d.quiz_perguntas_dia < 1 || d.quiz_perguntas_dia > 10) return aviso(q(el, "#aviso-cfg"), "erro", "Perguntas por dia: de 1 a 10.");
     e.target.disabled = true;
@@ -463,20 +493,22 @@ const PEDIDOS = { acesso: "Informações sobre os dados", correcao: "Correção 
 const PRAZO_FOTOS_DIAS = 90;  // prazo de guarda das fotos (o mesmo do aviso de privacidade)
 
 // Apaga arquivos do Storage em lotes
-async function apagarArquivos(caminhos) {
+async function apagarArquivos(caminhos, pasta = "evidencias") {
   for (let i = 0; i < caminhos.length; i += 100) {
-    const { error } = await supabase.storage.from("evidencias").remove(caminhos.slice(i, i + 100));
+    const { error } = await supabase.storage.from(pasta).remove(caminhos.slice(i, i + 100));
     if (error) throw error;
   }
 }
 
 async function secPrivacidade(el, recarregar) {
   const limite = new Date(Date.now() - PRAZO_FOTOS_DIAS * 864e5).toISOString();
-  const [ped, fotos, semAviso] = await Promise.all([
+  const [ped, fotos, semAviso, fotosRel] = await Promise.all([
     supabase.from("solicitacoes_privacidade").select("*, perfis!solicitacoes_privacidade_perfil_id_fkey(nome_completo, email, situacao, coordenacoes(nome))").order("criado_em", { ascending: false }).limit(100),
     supabase.from("missoes_concluidas").select("id, evidencia_url").not("evidencia_url", "is", null).neq("status", "enviada").lt("validada_em", limite),
     supabase.from("perfis").select("id", { count: "exact", head: true }).eq("situacao", "ativo").is("aviso_privacidade_em", null),
+    supabase.rpc("fotos_relatos_para_apagar", { p_dias: PRAZO_FOTOS_DIAS }),
   ]);
+  const relVencidas = fotosRel.data || [];
   if (ped.error) throw ped.error;
   const abertos = ped.data.filter(p => p.status === "aberta"), feitos = ped.data.filter(p => p.status !== "aberta");
   const cartao = p => `<div><div class="row"><div><b>${h(PEDIDOS[p.tipo])}</b>
@@ -487,12 +519,12 @@ async function secPrivacidade(el, recarregar) {
     ${p.resposta ? `<div class="mut" style="margin-top:6px">Resposta: ${h(p.resposta)}</div>` : ""}
     ${p.status === "aberta" ? `<div class="acoes">${p.tipo === "exclusao" && p.perfil_id !== S.user.id ? `<button class="peq perigo" data-excluir="${p.id}">Excluir os dados desta pessoa</button>` : ""}
       <button class="peq sec" data-responder="${p.id}">Responder e concluir</button></div>` : ""}</div>`;
-  const nFotos = fotos.data?.length || 0;
+  const nFotos = (fotos.data?.length || 0) + relVencidas.length;
   el.innerHTML = `<div class="card"><h3>Pedidos sobre dados pessoais (${abertos.length})</h3>
       <div class="mut">Pedidos de acesso, correção e exclusão feitos pelo app. O prazo de resposta é de 15 dias. Correções de coordenação e cargo são feitas em Cadastros → Editar perfil; correções de nome, e-mail ou nascimento, no Supabase.</div>
       <div class="aviso" id="aviso-priv"></div><div class="lista">${abertos.map(cartao).join("") || '<div class="vazio">Nenhum pedido aberto.</div>'}</div></div>
     <div class="card"><h3>Prazo de guarda das fotos</h3>
-      <div class="mut">As fotos de evidência são apagadas ${PRAZO_FOTOS_DIAS} dias depois da avaliação, como diz o aviso de privacidade. A missão e as Bitolinhas continuam no histórico.</div>
+      <div class="mut">As fotos de evidência são apagadas ${PRAZO_FOTOS_DIAS} dias depois da avaliação, e as dos relatos, ${PRAZO_FOTOS_DIAS} dias depois que o relato é fechado, como diz o aviso de privacidade. A missão, o relato e as Bitolinhas continuam no histórico.</div>
       <div style="margin-top:8px"><b>${fmt(nFotos)}</b> ${nFotos === 1 ? "foto passou" : "fotos passaram"} do prazo.</div>
       <div class="aviso" id="aviso-fotos"></div>
       ${nFotos ? `<button class="peq" id="limpar-fotos" style="margin-top:10px">Apagar ${fmt(nFotos)} ${nFotos === 1 ? "foto" : "fotos"} agora</button>` : ""}</div>
@@ -519,7 +551,7 @@ async function secPrivacidade(el, recarregar) {
   on(el, "[data-excluir]", "click", e => {
     const p = ped.data.find(x => x.id == e.currentTarget.dataset.excluir);
     const j = abrirJanela(`<h3>Excluir os dados de ${h(p.perfis?.nome_completo)}</h3>
-      <div class="mut">Apaga nome, e-mail, data de nascimento, descrições e fotos das missões, e encerra o acesso. As Bitolinhas e o histórico ficam sem identificação, para os totais da coordenação não mudarem. Não dá para desfazer.</div>
+      <div class="mut">Apaga nome, e-mail, data de nascimento, descrições e fotos das missões, fotos e comentários dos relatos e os reconhecimentos do mural, e encerra o acesso. Os relatos continuam no histórico de segurança, sem identificação. As Bitolinhas e o histórico ficam sem identificação, para os totais da coordenação não mudarem. Não dá para desfazer.</div>
       <label for="conf">Para confirmar, digite EXCLUIR</label><input id="conf" autocomplete="off">
       <div class="aviso" id="aviso-exc"></div><button id="ok" class="perigo" style="width:100%;margin-top:12px">Excluir dados</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Voltar</button>`);
     q(j, "#ok").addEventListener("click", async ev => {
@@ -534,6 +566,9 @@ async function secPrivacidade(el, recarregar) {
         ]);
         const caminhos = [...new Set([...(env || []).map(x => x.evidencia_url), ...(pasta || []).map(f => `${p.perfil_id}/${f.name}`)])];
         if (caminhos.length) await apagarArquivos(caminhos);
+        // Fotos dos relatos da pessoa (ficam em outra pasta, com nomes aleatórios)
+        const rel = await supabase.rpc("fotos_relatos_para_apagar", { p_dias: PRAZO_FOTOS_DIAS, p_perfil: p.perfil_id });
+        if (rel.data?.length) await apagarArquivos(rel.data.map(f => f.foto_url), "relatos");
         // 2. Cadastro, textos e login
         const { error } = await supabase.rpc("excluir_dados_pessoais", { p_perfil: p.perfil_id });
         if (error) throw error;
@@ -549,9 +584,16 @@ async function secPrivacidade(el, recarregar) {
   q(el, "#limpar-fotos")?.addEventListener("click", async e => {
     const b = e.currentTarget; b.disabled = true; b.textContent = "Apagando...";
     try {
-      await apagarArquivos(fotos.data.map(f => f.evidencia_url));
-      const { error } = await supabase.rpc("limpar_evidencias", { p_ids: fotos.data.map(f => f.id) });
-      if (error) throw error;
+      if (fotos.data?.length) {
+        await apagarArquivos(fotos.data.map(f => f.evidencia_url));
+        const { error } = await supabase.rpc("limpar_evidencias", { p_ids: fotos.data.map(f => f.id) });
+        if (error) throw error;
+      }
+      if (relVencidas.length) {
+        await apagarArquivos(relVencidas.map(f => f.foto_url), "relatos");
+        const { error } = await supabase.rpc("limpar_fotos_relatos", { p_ids: relVencidas.map(f => f.id) });
+        if (error) throw error;
+      }
       recarregar();
     } catch (err) {
       b.disabled = false; b.textContent = "Tentar de novo";
