@@ -18,38 +18,59 @@ const ACOES = {
 const PONTOS = { alavanca: "Alavanca", agulha: "Agulha", destino: "Linha de destino" };
 const RODADAS = 10;
 
-// Monta as situações a partir da resposta certa, para o jogo ter de tudo um pouco
+// Situações: 11 tipos x linha pedida (1 ou 2) x AMV desviando para a direita ou para a esquerda = 44 combinações.
+// Cada partida sorteia 10, sempre com algumas rotas certas no meio.
+const TIPOS = {
+  confirmar: {},
+  inverter: { posicao: "outra" },
+  inverter_aberto: { posicao: "outra", cadeado: "aberto" },
+  travar: { cadeado: "aberto" },
+  fresta: { agulha: "fresta" },
+  pedra: { agulha: "pedra" },
+  objeto: { agulha: "objeto" },
+  trincada: { agulha: "trincada" },
+  vagao: { destino: "vagao" },
+  pessoa: { destino: "pessoa" },
+  material: { destino: "material" },
+};
+export const TOTAL_SITUACOES = Object.keys(TIPOS).length * 2 * 2;
+
 function montarSituacoes() {
-  const tipos = embaralhar(["confirmar", "confirmar", "confirmar", "inverter", "inverter", "travar", "travar", "fresta", "pedra", "ocupada"]).slice(0, RODADAS);
+  const outros = embaralhar(Object.keys(TIPOS).filter(t => t !== "confirmar")).slice(0, RODADAS - 3);
+  const tipos = embaralhar(["confirmar", "confirmar", "confirmar", ...outros]);
   return tipos.map(t => {
-    const rota = Math.random() < 0.5 ? 1 : 2, outra = rota === 1 ? 2 : 1;
-    const s = { rota, posicao: rota, cadeado: "fechado", agulha: "encostada", destino: "livre" };
-    if (t === "inverter") { s.posicao = outra; if (Math.random() < 0.5) s.cadeado = "aberto"; }
-    if (t === "travar") s.cadeado = "aberto";
-    if (t === "fresta") s.agulha = "fresta";
-    if (t === "pedra") s.agulha = "pedra";
-    if (t === "ocupada") s.destino = Math.random() < 0.5 ? "vagao" : "pessoa";
+    const rota = Math.random() < 0.5 ? 1 : 2, outra = rota === 1 ? 2 : 1, d = TIPOS[t];
+    const s = { tipo: t, rota, espelho: Math.random() < 0.5, posicao: d.posicao === "outra" ? outra : rota,
+      cadeado: d.cadeado || "fechado", agulha: d.agulha || "encostada", destino: d.destino || "livre" };
     s.acao = s.agulha !== "encostada" || s.destino !== "livre" ? "parar" : s.posicao !== s.rota ? "inverter" : s.cadeado !== "fechado" ? "travar" : "confirmar";
     return s;
   });
 }
 
 // O que se fala em voz alta ao apontar cada item (aparece depois da decisão)
+const FALA_AGULHA = { encostada: "Agulha encostada, sem fresta!", fresta: "Agulha com fresta!", pedra: "Pedra entre a agulha e o trilho!",
+  objeto: "Ferramenta presa na agulha!", trincada: "Agulha trincada!" };
 function chamadas(s) {
   return {
     alavanca: `Alavanca na Linha ${s.posicao}, cadeado ${s.cadeado}!`,
-    agulha: s.agulha === "encostada" ? "Agulha encostada, sem fresta!" : s.agulha === "fresta" ? "Agulha com fresta!" : "Pedra entre a agulha e o trilho!",
-    destino: s.destino === "livre" ? `Linha ${s.rota} livre!` : s.destino === "vagao" ? `Vagão na Linha ${s.rota}!` : `Pessoa na Linha ${s.rota}!`,
+    agulha: FALA_AGULHA[s.agulha],
+    destino: { livre: `Linha ${s.rota} livre!`, vagao: `Vagão na Linha ${s.rota}!`, pessoa: `Pessoa na Linha ${s.rota}!`, material: `Material sobre a Linha ${s.rota}!` }[s.destino],
   };
 }
 const EXPLICA = {
   confirmar: s => `Tudo certo: AMV para a Linha ${s.rota}, agulha encostada, cadeado fechado e linha livre. Rota confirmada!`,
-  inverter: s => `A rota pedida é a Linha ${s.rota}, mas a alavanca está na Linha ${s.posicao}. Inverta o AMV e confira tudo de novo.`,
+  inverter: s => `A rota pedida é a Linha ${s.rota}, mas a alavanca está na Linha ${s.posicao}. Inverta o AMV, trave e confira tudo de novo.`,
   travar: () => "A posição está certa, mas o cadeado está aberto. Trave o AMV antes de liberar a manobra.",
-  parar: s => s.agulha === "fresta" ? "Agulha com fresta não garante a rota: pare e comunique."
-    : s.agulha === "pedra" ? "Pedra entre a agulha e o trilho impede o encosto: pare, comunique e não force a alavanca."
-    : s.destino === "vagao" ? "A linha de destino não está livre: há um vagão nela. Pare e comunique."
-    : "Há uma pessoa na linha de destino: pare e comunique.",
+  parar: s => ({
+    fresta: "Agulha com fresta não garante a rota: pare e comunique.",
+    pedra: "Pedra entre a agulha e o trilho impede o encosto: pare, comunique e não force a alavanca.",
+    objeto: "Ferramenta presa entre a agulha e o trilho: pare e comunique. Não libere a manobra.",
+    trincada: "Agulha trincada pode quebrar com o peso do vagão: pare e comunique a manutenção.",
+  }[s.agulha] || {
+    vagao: "A linha de destino não está livre: há um vagão nela. Pare e comunique.",
+    pessoa: "Há uma pessoa na linha de destino: pare e comunique.",
+    material: "Há material (dormente) sobre a linha de destino: pare e comunique.",
+  }[s.destino]),
 };
 
 function embaralhar(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -64,7 +85,7 @@ export function abrirJogo(aoMudar, ganha = true) {
       <b>1. Aponte:</b> toque na alavanca, na agulha e na linha de destino para olhar de perto.<br>
       <b>2. Fale:</b> diga em voz alta o que está vendo.<br>
       <b>3. Decida:</b> rota confirmada, inverter o AMV, travar o AMV ou parar e comunicar.</div>
-    <p class="mut">São ${RODADAS} situações, sem cronômetro: o que conta é conferir com atenção. ${ganha ? "A 1ª partida do dia vale Bitolinhas." : "Para você é treino: só a operação ganha Bitolinhas."}</p>
+    <p class="mut">São ${RODADAS} situações sorteadas entre ${TOTAL_SITUACOES} possíveis, sem cronômetro: o que conta é conferir com atenção. ${ganha ? "A 1ª partida do dia vale Bitolinhas." : "Para você é treino: só a operação ganha Bitolinhas."}</p>
     <p class="mut" style="font-size:12px">Situações simplificadas para treinar a atenção. Na operação, siga sempre o regulamento e os procedimentos da MRS.</p>
     <button id="comecar" style="width:100%;margin-top:6px">Começar</button></div>`);
   el.classList.add("sheet-jogo");
@@ -164,6 +185,10 @@ function desenharAMV(c, W, H, s, vistos, ativo) {
   const curva = t => ({ x: xr + (x2 - xr) * t * t, y: ys - (ys - yTopo) * t });
   const angulo = t => Math.atan2(2 * (x2 - xr) * t, ys - yTopo);
   const desvio = (d, t0 = 0, t1 = 1.001) => { const pts = []; for (let t = t0; t <= t1; t += 0.03) { const p = curva(t), a = angulo(t); pts.push({ x: p.x + d * Math.cos(a), y: p.y + d * Math.sin(a) }); } return pts; };
+  // AMV que desvia para a esquerda: desenha espelhado; os textos entram depois, sem espelhar
+  const rotulos = [];
+  const rotulo = (t, x, y, cor = "#fff", tam = 13) => rotulos.push([t, x, y, cor, tam]);
+  c.save(); if (s.espelho) { c.translate(W, 0); c.scale(-1, 1); }
   // terreno
   ladrilhar(c, texturaGrama(), 0, 0, W, H, 0);
   arvore(c, W * 0.08, H * 0.18, 22, 1); arvore(c, W * 0.12, H * 0.92, 18, 2); arvore(c, W * 0.95, H * 0.62, 24, 3); arvore(c, W * 0.62, H * 0.9, 16, 4);
@@ -187,13 +212,16 @@ function desenharAMV(c, W, H, s, vistos, ativo) {
   const lamina = (x1, y1, x2_, y2) => { c.lineCap = "round"; c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 6; linha(c, [{ x: x1 + 1, y: y1 + 2 }, { x: x2_ + 1, y: y2 + 2 }]); c.strokeStyle = "#F4F6F9"; c.lineWidth = 4; linha(c, [{ x: x1, y: y1 }, { x: x2_, y: y2 }]); };
   if (s.posicao === 1) { lamina(xr + g - 1 - ab, ys, xr + g - 2, ys - 62); lamina(xr - g + 9, ys, xr - g + 12, ys - 62); }
   else { lamina(xr - g + 1 + ab, ys, xr - g + 2, ys - 62); lamina(xr + g - 9, ys, xr + g - 4, ys - 62); }
-  if (s.agulha === "pedra") { c.fillStyle = "#4E4E4E"; c.beginPath(); c.arc(s.posicao === 1 ? xr + g - 3 : xr - g + 3, ys - 6, 4, 0, 7); c.fill(); }
+  const xAg = s.posicao === 1 ? xr + g - 3 : xr - g + 3;
+  if (s.agulha === "pedra") { c.fillStyle = "#4E4E4E"; c.beginPath(); c.arc(xAg, ys - 6, 4, 0, 7); c.fill(); }
+  if (s.agulha === "objeto") { c.fillStyle = "#C62828"; c.fillRect(xAg - 9, ys - 12, 18, 4); c.fillStyle = "#555"; c.fillRect(xAg - 2, ys - 13, 4, 6); }
   // placas das linhas
-  for (const [x, t] of [[xr, "L1"], [x2, "L2"]]) { sombra(c, 6, 3); arred(c, x - 22, 4, 44, 22, 6); c.fillStyle = COR.marinho; c.fill(); semSombra(c); texto(c, t, x, 15, COR.amarelo); }
+  for (const [x, t] of [[xr, "L1"], [x2, "L2"]]) { sombra(c, 6, 3); arred(c, x - 22, 4, 44, 22, 6); c.fillStyle = COR.marinho; c.fill(); semSombra(c); rotulo(t, x, 15, COR.amarelo); }
   // ocupação da linha de destino
   const dest = s.rota === 1 ? { x: xr, y: yTopo + 52 } : curva(0.8);
   if (s.destino === "vagao") vagaoTopo(c, dest.x, dest.y, s.rota === 1 ? 0 : angulo(0.8));
   if (s.destino === "pessoa") pessoa(c, dest.x + 4, dest.y);
+  if (s.destino === "material") dormenteSolto(c, dest.x, dest.y, s.rota === 1 ? 0 : angulo(0.8));
   // alavanca do AMV manual, ao lado da via
   const al = { x: xr - g - 48, y: ys - 26 };
   sombra(c, 6, 3);
@@ -212,10 +240,20 @@ function desenharAMV(c, W, H, s, vistos, ativo) {
     c.fillStyle = ok ? "rgba(48,209,88,.18)" : "rgba(255,255,255,.12)"; c.beginPath(); c.arc(a.x, a.y, r, 0, 7); c.fill();
     c.lineWidth = 3; c.strokeStyle = ok ? "#30D158" : "#FFFFFF"; c.setLineDash(ok ? [] : [6, 5]);
     c.beginPath(); c.arc(a.x, a.y, r, 0, 7); c.stroke(); c.setLineDash([]);
-    if (ok) { c.fillStyle = "#30D158"; c.beginPath(); c.arc(a.x + r * 0.7, a.y - r * 0.7, 8, 0, 7); c.fill(); texto(c, "✓", a.x + r * 0.7, a.y - r * 0.7, "#fff", 11); }
-    if (k === ativo) texto(c, "👉", a.x - r - 10, a.y + 10, "#fff", 24);
+    if (ok) { c.fillStyle = "#30D158"; c.beginPath(); c.arc(a.x + r * 0.7, a.y - r * 0.7, 8, 0, 7); c.fill(); rotulo("✓", a.x + r * 0.7, a.y - r * 0.7, "#fff", 11); }
   }
-  return alvos;
+  c.restore();
+  const mx = x => (s.espelho ? W - x : x);
+  for (const [t, x, y, cor, tam] of rotulos) texto(c, t, mx(x), y, cor, tam);
+  if (ativo) { const a = alvos[ativo], r = ativo === "destino" ? 32 : 27; texto(c, "👉", mx(a.x) - r - 10, a.y + 10, "#fff", 24); }
+  return Object.fromEntries(Object.entries(alvos).map(([k, a]) => [k, { x: mx(a.x), y: a.y }]));
+}
+
+function dormenteSolto(c, x, y, a = 0) {
+  c.save(); c.translate(x, y); c.rotate(a + 0.35);
+  sombra(c, 6, 3); c.fillStyle = "#6B4A2B"; c.fillRect(-30, -6, 60, 12); semSombra(c);
+  c.fillStyle = "rgba(0,0,0,.2)"; c.fillRect(-30, 2, 60, 3);
+  c.restore();
 }
 
 function vagaoTopo(c, x, y, a = 0) {
@@ -262,6 +300,8 @@ function desenharZoom(c, W, H, k, s) {
     const ag = c.createLinearGradient(0, H / 2 - 16, 0, H / 2 + 8); ag.addColorStop(0, "#FFFFFF"); ag.addColorStop(1, "#8E959E");
     sombra(c, 6, 4); c.fillStyle = ag;
     c.beginPath(); c.moveTo(14, H / 2 - 16 + gap); c.lineTo(W, H / 2 - 16 + gap * 0.2); c.lineTo(W, H / 2 + 6 + gap * 0.2); c.lineTo(14, H / 2 - 8 + gap); c.closePath(); c.fill(); semSombra(c);
+    if (s.agulha === "objeto") { sombra(c, 4, 2); c.fillStyle = "#C62828"; arred(c, 40, H / 2 - 26, 70, 10, 3); c.fill(); c.fillStyle = "#4A4F57"; c.fillRect(100, H / 2 - 30, 24, 18); semSombra(c); }
+    if (s.agulha === "trincada") { c.strokeStyle = "#111"; c.lineWidth = 3.5; c.lineJoin = "miter"; c.beginPath(); c.moveTo(W * 0.5, H / 2 - 17); c.lineTo(W * 0.53, H / 2 - 10); c.lineTo(W * 0.505, H / 2 - 4); c.lineTo(W * 0.54, H / 2 + 2); c.lineTo(W * 0.52, H / 2 + 8); c.stroke(); }
     if (s.agulha === "pedra") { const p = c.createRadialGradient(58, H / 2 - 10, 2, 64, H / 2 - 6, 16); p.addColorStop(0, "#9A9A9A"); p.addColorStop(1, "#3E3E3E"); c.fillStyle = p; c.beginPath(); c.ellipse(64, H / 2 - 6, 16, 11, 0.3, 0, 7); c.fill(); }
     etiqueta(c, "trilho de encosto", W - 78, yb - 12); etiqueta(c, "agulha", W - 42, H / 2 + 26);
   } else {
@@ -269,6 +309,7 @@ function desenharZoom(c, W, H, k, s) {
     viaVertical(c, m, H, 0, 40);
     if (s.destino === "vagao") { c.save(); c.translate(m, H / 2); c.scale(1.9, 1.9); vagaoTopo(c, 0, 0, 0); c.restore(); }
     if (s.destino === "pessoa") { c.save(); c.translate(m, H / 2); c.scale(1.8, 1.8); pessoa(c, 0, 0); c.restore(); }
+    if (s.destino === "material") { c.save(); c.translate(m, H / 2); c.scale(2, 2); dormenteSolto(c, 0, 0, 0); c.restore(); }
     sombra(c, 6, 3); arred(c, 8, 8, 74, 24, 6); c.fillStyle = COR.marinho; c.fill(); semSombra(c); texto(c, `Linha ${s.rota}`, 45, 20, COR.amarelo, 12);
   }
 }
