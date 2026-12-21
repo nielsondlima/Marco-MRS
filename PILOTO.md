@@ -6,7 +6,8 @@
    `supabase/002_piloto.sql` e clique em *Run*. Deve aparecer "Success". Depois faça o mesmo com
    `supabase/003_cargo_equipe.sql`, `supabase/004_pontos_automaticos.sql` (check-in, quiz e jogo) e, por último,
    `supabase/005_privacidade.sql` (aviso de privacidade e pedidos de dados) e
-   `supabase/006_relatos_reconhecimento.sql` (relatos de segurança, retorno da gestão e mural).
+   `supabase/006_relatos_reconhecimento.sql` (relatos de segurança, retorno da gestão e mural) e
+   `supabase/007_entrega_resgates.sql` (entrega dos resgates pela Staff e pela Gestão).
    Todos podem rodar de novo sem problema.
 2. **Ligar o site.** No GitHub, em *Settings → Pages*, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`, e salve.
    Em 1 ou 2 minutos o app fica em `https://nielsondlima.github.io/Marco-MRS/` (com letras maiúsculas, igual ao nome do repositório).
@@ -20,7 +21,7 @@
    `update public.perfis set papel = 'admin', situacao = 'ativo' where email = 'SEU_EMAIL';`
 6. **Coordenação da sede.** Entre no app, vá em *Painel → Coordenações e cargos* e confira se a coordenação e os cargos da
    sede do piloto estão na lista (se não, adicione antes de divulgar o cadastro).
-7. **Missões e loja.** Em *Painel → Missões* e *Painel → Loja e resgates*, revise os textos, as Bitolinhas e os custos.
+7. **Missões e loja.** Em *Painel → Missões* e *Painel → Recompensas*, revise os textos, as Bitolinhas e os custos.
    As 8 missões e os 8 itens do protótipo já vêm cadastrados como ponto de partida.
    Atenção: no protótipo os itens custam de 1.500 a 22.000 Bitolinhas e as missões dão de 20 a 150; num piloto curto,
    ninguém chega à loja. Vale baixar os custos ou usar mais "Boa prática" para o teste.
@@ -48,7 +49,9 @@
 | Colaborador | Tentar enviar o DDS de novo no mesmo dia | Aviso "Você já enviou esta missão neste período" |
 | Gestão | *Painel → Boa prática* → escolher pessoa, valor e motivo | Crédito aparece na carteira da pessoa |
 | Colaborador | *Loja* → escolher item → *Resgatar* | Saldo desconta e o pedido aparece em "Meus resgates" |
-| Admin | *Painel → Loja e resgates* → *Marcar como entregue* | Pedido fica "Entregue" |
+| Staff ou Gestão | *Painel → Entregas da loja* → *Avisar que está pronto* (onde e com quem retirar) | Colaborador vê "Pronto para retirar" e o recado em *Loja → Meus resgates* e no *Início* |
+| Staff ou Gestão | *Painel → Entregas da loja* → *Registrar entrega* | Pedido fica "Entregue", com data, e some do *Início* do colaborador |
+| Admin | *Painel → Entregas da loja* → *Cancelar e devolver* | Bitolinhas e estoque voltam |
 | Admin | *Painel → Missões* → *Editar* / *Nova missão* / *Encerrar* | Mudança aparece na hora para os colaboradores |
 | Colaborador | *Início → Fazer check-in* | +Bitolinhas na hora; tentar de novo no mesmo dia mostra "já fez o check-in" |
 | Colaborador | *Início → Quiz → Responder* | Acerto credita na hora e mostra a explicação |

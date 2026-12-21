@@ -3,14 +3,17 @@ import { supabase } from "./supabase.js";
 import { S } from "./app.js";
 import { meusPontos } from "./colaborador.js";
 import { h, fmt, quando, aviso, erroAmigavel, abrirJanela } from "./ui.js";
+import { tagResgate, detalheResgate } from "./entregas.js";
 
-const SIT = { solicitado: ["p", "Solicitado"], entregue: ["c", "Entregue"], cancelado: ["n", "Cancelado"] };
 let categoria = "Todos";
+let rolar = false;
+// Abre a loja já em "Meus resgates" (usado pelo cartão da tela inicial)
+export const rolarParaResgates = () => { rolar = true; };
 
 export async function telaLoja(main) {
   const [rec, res, pts] = await Promise.all([
     supabase.from("recompensas").select("*").eq("ativo", true).order("custo_pontos"),
-    supabase.from("resgates").select("*, recompensas(nome, icone)").eq("colaborador_id", S.user.id).order("criado_em", { ascending: false }).limit(20),
+    supabase.from("resgates").select("*, recompensas(nome, icone, custo_pontos)").eq("colaborador_id", S.user.id).order("criado_em", { ascending: false }).limit(20),
     meusPontos(),
   ]);
   if (rec.error) throw rec.error;
@@ -23,8 +26,10 @@ export async function telaLoja(main) {
     <div class="tiles">${itens.filter(i => categoria === "Todos" || i.categoria === categoria).map(i => `<div class="card tile"><div class="ph">${h(i.icone)}</div><b>${h(i.nome)}</b><div class="pts">${fmt(i.custo_pontos)}</div>
       ${i.estoque === 0 ? '<div class="mut">Esgotado</div>' : ""}<button class="sec" style="width:100%;margin-top:6px" data-item="${i.id}">Ver recompensa</button></div>`).join("")
       || '<div class="card vazio">Nenhuma recompensa disponível no momento.</div>'}</div>
-    ${res.data?.length ? `<div class="card" style="margin-top:12px"><h3>Meus resgates</h3><div class="lista">${res.data.map(r => `<div class="row"><div>${h(r.recompensas?.icone)} ${h(r.recompensas?.nome)}<div class="mut">${quando(r.criado_em)}</div></div><span class="tag ${SIT[r.status]?.[0] || "n"}">${SIT[r.status]?.[1] || h(r.status)}</span></div>`).join("")}</div></div>` : ""}`;
+    ${res.data?.length ? `<div class="card" style="margin-top:12px" id="meus-resgates"><h3>Meus resgates</h3><div class="mut">A Staff da sua coordenação separa o item, avisa aqui quando estiver pronto e registra a entrega.</div>
+      <div class="lista">${res.data.map(r => `<div><div class="row"><b>${h(r.recompensas?.icone)} ${h(r.recompensas?.nome)}</b>${tagResgate(r.status)}</div>${detalheResgate(r)}</div>`).join("")}</div></div>` : ""}`;
   main.querySelectorAll("[data-cat]").forEach(b => b.addEventListener("click", () => { categoria = b.dataset.cat; telaLoja(main); }));
+  if (rolar) { rolar = false; main.querySelector("#meus-resgates")?.scrollIntoView({ block: "start" }); }
   main.querySelectorAll("[data-item]").forEach(b => b.addEventListener("click", () => abrirItem(itens.find(i => i.id == b.dataset.item), pts.saldo, main)));
 }
 
@@ -42,7 +47,7 @@ function abrirItem(i, saldo, main) {
     const { error } = await supabase.rpc("pedir_resgate", { p_recompensa: i.id });
     if (error) { btn.disabled = false; return aviso(el.querySelector("#aviso-loja"), "erro", erroAmigavel(error)); }
     btn.remove();
-    aviso(el.querySelector("#aviso-loja"), "ok", "Resgate solicitado! As Bitolinhas foram descontadas e a sua coordenação vai combinar a entrega.");
+    aviso(el.querySelector("#aviso-loja"), "ok", "Resgate solicitado! As Bitolinhas foram descontadas. Acompanhe a entrega em Meus resgates, logo abaixo da loja.");
     telaLoja(main);
   });
 }

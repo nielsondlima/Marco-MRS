@@ -3,6 +3,7 @@ import { supabase } from "./supabase.js";
 import { S, carregarPerfil } from "./app.js";
 import { secEquipe } from "./equipe.js";
 import { secRelatos } from "./relatos.js";
+import { secEntregas, contarEntregas } from "./entregas.js";
 import { h, fmt, quando, dataCurta, FREQ, PAPEIS, SITUACOES, aviso, erroAmigavel, abrirJanela, fecharJanela } from "./ui.js";
 
 const SECOES = {
@@ -13,7 +14,8 @@ const SECOES = {
   validacao: { nome: "Validar missões", papeis: ["admin", "staff"], tela: secValidacao },
   boapratica: { nome: "Boa prática", papeis: ["admin", "gestao"], tela: secBoaPratica },
   quiz: { nome: "Quiz e pontos", papeis: ["admin", "gestao", "staff"], tela: secQuiz },
-  loja: { nome: "Loja e resgates", papeis: ["admin"], tela: secLoja },
+  entregas: { nome: "Entregas da loja", papeis: ["admin", "gestao", "staff"], tela: secEntregas },
+  loja: { nome: "Recompensas", papeis: ["admin"], tela: secLoja },
   listas: { nome: "Coordenações e cargos", papeis: ["admin"], tela: secListas },
   privacidade: { nome: "Privacidade (LGPD)", papeis: ["admin"], tela: secPrivacidade },
 };
@@ -45,11 +47,11 @@ async function contadores() {
     n("perfis", { situacao: "aguardando_liberacao" }),
     p === "admin" ? n("missoes", { status: "aguardando_aprovacao" }) : 0,
     p === "admin" || p === "staff" ? n("missoes_concluidas", { status: "enviada" }) : 0,
-    p === "admin" ? n("resgates", { status: "solicitado" }) : 0,
+    contarEntregas().catch(() => 0),
     p === "admin" ? n("solicitacoes_privacidade", { status: "aberta" }) : 0,
     supabase.rpc("relatos_abertos").then(r => r.data || 0),
   ]);
-  return { cadastros: cad, missoes: mis, validacao: val, loja: res, privacidade: priv, relatos: rel };
+  return { cadastros: cad, missoes: mis, validacao: val, entregas: res, privacidade: priv, relatos: rel };
 }
 
 export async function telaPainel(main) {
@@ -326,24 +328,11 @@ async function secBoaPratica(el, recarregar) {
 
 // =============== Loja (Admin) ===============
 async function secLoja(el, recarregar) {
-  const [rec, res] = await Promise.all([
-    supabase.from("recompensas").select("*").order("custo_pontos"),
-    supabase.from("resgates").select("*, recompensas(nome, icone, custo_pontos), perfis!resgates_colaborador_id_fkey(nome_completo, coordenacoes(nome))").order("criado_em", { ascending: false }).limit(100),
-  ]);
+  const rec = await supabase.from("recompensas").select("*").order("custo_pontos");
   if (rec.error) throw rec.error;
-  if (res.error) throw res.error;
-  const SIT = { solicitado: ["p", "Solicitado"], entregue: ["c", "Entregue"], cancelado: ["n", "Cancelado"] };
-  el.innerHTML = `<div class="card"><h3>Resgates</h3><div class="mut">Marque como entregue quando a pessoa receber. Cancelar devolve as Bitolinhas.</div><div class="aviso" id="aviso-res"></div>
-      <div class="lista">${res.data.map(r => `<div><div class="row"><div>${h(r.recompensas?.icone)} <b>${h(r.recompensas?.nome)}</b><div class="mut">${h(r.perfis?.nome_completo)} · ${h(r.perfis?.coordenacoes?.nome || "")} · ${quando(r.criado_em)}</div></div><span class="tag ${SIT[r.status]?.[0] || "n"}">${SIT[r.status]?.[1] || h(r.status)}</span></div>
-        ${r.status === "solicitado" ? `<div class="acoes"><button class="peq" data-res="entregue" data-id="${r.id}">Marcar como entregue</button><button class="peq perigo" data-res="cancelado" data-id="${r.id}">Cancelar e devolver</button></div>` : ""}</div>`).join("") || '<div class="vazio">Nenhum resgate ainda.</div>'}</div></div>
+  el.innerHTML = `<div class="card"><div class="mut">Os resgates e as entregas ficam em <b>Entregas da loja</b>.</div></div>
     <div class="card"><div class="row"><h3>Recompensas</h3><button class="peq" id="nova-rec">Nova recompensa</button></div>
       <div class="lista">${rec.data.map(i => `<div class="row"><div>${h(i.icone)} <b>${h(i.nome)}</b><div class="mut">${h(i.categoria)} · ${fmt(i.custo_pontos)} Bitolinhas · ${i.estoque == null ? "estoque livre" : `estoque ${fmt(i.estoque)}`}${i.ativo ? "" : " · oculta"}</div></div><button class="peq sec" data-rec="${i.id}">Editar</button></div>`).join("") || '<div class="vazio">Nenhuma recompensa.</div>'}</div></div>`;
-  on(el, "[data-res]", "click", async e => {
-    const b = e.currentTarget; b.disabled = true;
-    const { error } = await supabase.from("resgates").update({ status: b.dataset.res }).eq("id", b.dataset.id);
-    if (error) { b.disabled = false; return aviso(q(el, "#aviso-res"), "erro", erroAmigavel(error)); }
-    recarregar();
-  });
   const editar = i => {
     const v = i || { nome: "", icone: "🎁", categoria: "Produtos", custo_pontos: 1000, estoque: null, descricao: "", ativo: true };
     const j = abrirJanela(`<h3>${i ? "Editar recompensa" : "Nova recompensa"}</h3>
