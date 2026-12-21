@@ -3,7 +3,7 @@
 // Sem bônus por velocidade: o tempo é folgado, o que conta é a atenção.
 import { supabase } from "./supabase.js";
 import { h, fmt, abrirJanela, erroAmigavel } from "./ui.js";
-import { arred, texto, sombra, semSombra, ladrilhar, texturaGrama, viaVertical, trilho, paisagemLateral, locomotiva, pessoa, capa } from "./jogo-arte.js";
+import { arred, texto, sombra, semSombra, ladrilhar, texturaGrama, viaVertical, trilho, paisagemLateral, arvore, locomotiva, pessoa, capa } from "./jogo-arte.js";
 
 export const JOGO_ID = "olho-na-via";
 export const JOGO_NOME = "Olho na Via";
@@ -15,23 +15,50 @@ const ACOES = {
   buzinar: { nome: "Buzinar", ic: "📢" },
 };
 
-// Situações (simplificadas, para treinar atenção)
+// Situações (simplificadas, para treinar atenção). Cerca de 40 combinações; cada partida sorteia 10.
+const LADOS = { dir: "à direita", esq: "à esquerda" };
 const CENAS = [
-  { id: "sinal_verde", acao: "seguir", chamada: "Sinal verde. Via livre, seguir!", dica: "Sinal verde indica via livre." },
-  { id: "sinal_amarelo", acao: "reduzir", chamada: "Sinal amarelo. Reduzir!", dica: "Amarelo pede atenção: reduza e prepare-se para parar." },
-  { id: "sinal_vermelho", acao: "parar", chamada: "Sinal vermelho. Parar!", dica: "Vermelho é parada obrigatória." },
-  { id: "pessoa_via", acao: "parar", chamada: "Pessoa na via. Parar!", dica: "Pessoa sobre a via: pare o trem e acione a buzina." },
-  { id: "pn_carro", acao: "parar", chamada: "Veículo na passagem. Parar!", dica: "Veículo parado na passagem em nível: pare." },
-  { id: "pn_livre", acao: "buzinar", chamada: "Passagem em nível. Buzinar!", dica: "Ao se aproximar de uma passagem em nível, buzine." },
-  { id: "placa_vel", acao: "reduzir", chamada: "Restrição de velocidade. Reduzir!", dica: "Placa de restrição: respeite a velocidade indicada." },
-  { id: "bandeira_vermelha", acao: "parar", chamada: "Bandeira vermelha. Parar!", dica: "Sinaleiro com bandeira vermelha: pare." },
-  { id: "bandeira_amarela", acao: "reduzir", chamada: "Bandeira amarela. Reduzir!", dica: "Bandeira amarela: equipe adiante, reduza." },
-  { id: "obstaculo", acao: "parar", chamada: "Obstáculo na via. Parar!", dica: "Pedra ou árvore na via: pare." },
-  { id: "equipe_lado", acao: "buzinar", chamada: "Equipe ao lado da via. Buzinar!", dica: "Avise a equipe que trabalha ao lado da via." },
-  { id: "placa_buzina", acao: "buzinar", chamada: "Placa de buzina. Buzinar!", dica: "A placa 'B' pede o toque de buzina." },
-  { id: "bandeira_verde", acao: "seguir", chamada: "Bandeira verde. Seguir!", dica: "Bandeira verde: pode seguir." },
+  ...["dir", "esq"].flatMap(lado => [
+    { id: "sinal", cor: "verde", lado, acao: "seguir", chamada: "Sinal verde. Via livre, seguir!", dica: "Sinal verde indica via livre." },
+    { id: "sinal", cor: "amarelo", lado, acao: "reduzir", chamada: "Sinal amarelo. Reduzir!", dica: "Amarelo pede atenção: reduza e prepare-se para parar." },
+    { id: "sinal", cor: "vermelho", lado, acao: "parar", chamada: "Sinal vermelho. Parar!", dica: "Vermelho é parada obrigatória." },
+    { id: "sinal", cor: "apagado", lado, acao: "parar", chamada: "Sinal apagado. Parar!", dica: "Sinal apagado vale como a indicação mais restritiva: pare e comunique." },
+    { id: "bandeira", cor: "#E53935", lado, acao: "parar", chamada: "Bandeira vermelha. Parar!", dica: "Sinaleiro com bandeira vermelha: pare." },
+    { id: "bandeira", cor: "#FFD60A", lado, acao: "reduzir", chamada: "Bandeira amarela. Reduzir!", dica: "Bandeira amarela: equipe adiante, reduza." },
+    { id: "bandeira", cor: "#30D158", lado, acao: "seguir", chamada: "Bandeira verde. Seguir!", dica: "Bandeira verde: pode seguir." },
+    { id: "placa_buzina", lado, acao: "buzinar", chamada: "Placa de buzina. Buzinar!", dica: "A placa 'B' pede o toque de buzina." },
+    { id: "equipe", lado, acao: "buzinar", chamada: `Equipe ${LADOS[lado]} da via. Buzinar!`, dica: "Avise com a buzina a equipe que trabalha ao lado da via." },
+    { id: "pedestre_lado", lado, acao: "buzinar", chamada: "Pessoa perto da via. Buzinar!", dica: "Pessoa andando perto da via: buzine para alertar." },
+  ]),
+  ...[20, 30, 40].map(v => ({ id: "placa_vel", valor: v, lado: "dir", acao: "reduzir", chamada: `Restrição de ${v} km/h. Reduzir!`, dica: "Placa de restrição: reduza para a velocidade indicada." })),
+  { id: "placa_fim", lado: "dir", acao: "seguir", chamada: "Fim da restrição. Seguir!", dica: "A placa de fim de restrição libera a velocidade normal do trecho." },
+  { id: "equipe", lado: "ambos", acao: "buzinar", chamada: "Equipe dos dois lados. Buzinar!", dica: "Avise com a buzina as equipes que trabalham perto da via." },
+  { id: "pessoa_via", n: 1, acao: "parar", chamada: "Pessoa na via. Parar!", dica: "Pessoa sobre a via: pare o trem e acione a buzina." },
+  { id: "pessoa_via", n: 2, acao: "parar", chamada: "Pessoas na via. Parar!", dica: "Pessoas sobre a via: pare o trem e acione a buzina." },
+  { id: "pn", veiculo: null, acao: "buzinar", chamada: "Passagem em nível. Buzinar!", dica: "Ao se aproximar de uma passagem em nível, buzine." },
+  { id: "pn", veiculo: null, cancela: true, acao: "buzinar", chamada: "Passagem com cancela. Buzinar!", dica: "Mesmo com a cancela fechada, buzine na passagem em nível." },
+  { id: "pn", veiculo: "carro", acao: "parar", chamada: "Carro na passagem. Parar!", dica: "Veículo parado na passagem em nível: pare." },
+  { id: "pn", veiculo: "caminhao", acao: "parar", chamada: "Caminhão na passagem. Parar!", dica: "Caminhão parado na passagem em nível: pare." },
+  { id: "pn", veiculo: "moto", acao: "parar", chamada: "Moto na passagem. Parar!", dica: "Moto atravessando a passagem em nível: pare." },
+  { id: "pn", veiculo: "pedestre", acao: "parar", chamada: "Pedestre na passagem. Parar!", dica: "Pedestre atravessando a passagem em nível: pare." },
+  { id: "obstaculo", tipo: "pedras", acao: "parar", chamada: "Pedras na via. Parar!", dica: "Pedras sobre a via: pare e comunique." },
+  { id: "obstaculo", tipo: "arvore", acao: "parar", chamada: "Árvore caída na via. Parar!", dica: "Árvore sobre a via: pare e comunique." },
+  { id: "obstaculo", tipo: "trilho", acao: "parar", chamada: "Trilho quebrado. Parar!", dica: "Trilho quebrado: pare e comunique imediatamente." },
+  { id: "auto_linha", acao: "parar", chamada: "Veículo de manutenção na via. Parar!", dica: "Auto de linha parado na via: pare." },
 ];
-const RODADAS = 12;
+const RODADAS = 10;
+
+// Sorteia 10 situações, no máximo 2 de cada tipo, para a partida variar bastante
+function sortearCenas() {
+  const usadas = {}, escolhidas = [];
+  for (const c of embaralhar(CENAS)) {
+    if ((usadas[c.id] || 0) >= 2) continue;
+    usadas[c.id] = (usadas[c.id] || 0) + 1;
+    escolhidas.push(c);
+    if (escolhidas.length === RODADAS) break;
+  }
+  return escolhidas;
+}
 
 function embaralhar(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
@@ -41,7 +68,7 @@ export function abrirJogo(aoMudar, ganha = true) {
     <div class="row"><span></span><button class="sec peq" data-fechar>Fechar</button></div>
     ${capa("🚦", JOGO_NOME, "Circulação de trem")}
     <p class="mut">Você está no comando do trem. Em cada situação, observe a sinalização e a via e escolha a ação certa: seguir, reduzir, parar ou buzinar.</p>
-    <p class="mut">São ${RODADAS} situações. Não precisa correr: o que conta é a atenção. ${ganha ? "A 1ª partida do dia vale Bitolinhas." : "Para você é treino: só a operação ganha Bitolinhas."}</p>
+    <p class="mut">São ${RODADAS} situações sorteadas entre ${CENAS.length} possíveis. Não precisa correr: o que conta é a atenção. ${ganha ? "A 1ª partida do dia vale Bitolinhas." : "Para você é treino: só a operação ganha Bitolinhas."}</p>
     <p class="mut" style="font-size:12px">Situações simplificadas para treinar a atenção. Na operação, siga sempre o regulamento e os procedimentos da MRS.</p>
     <button id="comecar" style="width:100%;margin-top:6px">Começar</button></div>`);
   el.classList.add("sheet-jogo");
@@ -65,7 +92,7 @@ function iniciar(el, aoRegistrar, ganha) {
   medir();
   window.addEventListener("resize", medir);
 
-  const fila = embaralhar(CENAS).slice(0, RODADAS);
+  const fila = sortearCenas();
   let rodada = 0, acertos = 0, cena = null, y = 0, fase = "vindo", vel = 1, alvoVel = 1, dist = 0, espera = 0, buzina = 0, vivo = true;
   const resultados = [];
   const tempoRodada = () => 5.2 - rodada * 0.12;  // segundos até chegar ao trem (folgado)
@@ -147,7 +174,7 @@ function desenhar(c, W, H, dist, cena, y, tremY, buzina, vel) {
   ladrilhar(c, texturaGrama(), 0, 0, W, H, dist);
   paisagemLateral(c, W, H, dist, Math.max(40, cx - g - 50));
   viaVertical(c, cx, H, dist, g);
-  if (cena) desenharCena(c, cena.id, cx, y, g, W, dist);
+  if (cena) desenharCena(c, cena, cx, y, g, W);
   locomotiva(c, cx, tremY, 60, 120);
   if (buzina > 0) {
     c.strokeStyle = `rgba(255,239,0,${buzina})`; c.lineWidth = 3; c.lineCap = "round";
@@ -218,21 +245,62 @@ function pedras(c, x, y) {
   semSombra(c);
 }
 
-function desenharCena(c, id, cx, y, g, W) {
-  const lado = cx + g + 48;
-  switch (id) {
-    case "sinal_verde": return sinal(c, lado, y, "verde");
-    case "sinal_amarelo": return sinal(c, lado, y, "amarelo");
-    case "sinal_vermelho": return sinal(c, lado, y, "vermelho");
-    case "pessoa_via": return pessoa(c, cx + 8, y);
-    case "bandeira_vermelha": return pessoa(c, lado, y, "#E53935");
-    case "bandeira_amarela": pessoa(c, lado, y, "#FFD60A"); return pessoa(c, lado + 28, y + 32);
-    case "bandeira_verde": return pessoa(c, lado, y, "#30D158");
-    case "equipe_lado": pessoa(c, lado, y); pessoa(c, lado + 26, y + 18); return pessoa(c, cx - g - 48, y + 8);
-    case "placa_vel": return placa(c, lado, y, "30");
+function caminhao(c, x, y) {
+  sombra(c, 10, 5);
+  c.fillStyle = "#1565C0"; arred(c, x + 22, y - 16, 26, 32, 5); c.fill();
+  const g = c.createLinearGradient(0, y - 18, 0, y + 18); g.addColorStop(0, "#ECEFF1"); g.addColorStop(1, "#B0BEC5");
+  c.fillStyle = g; arred(c, x - 58, y - 18, 78, 36, 4); c.fill(); semSombra(c);
+  c.fillStyle = "rgba(160,200,255,.7)"; arred(c, x + 40, y - 13, 6, 26, 2); c.fill();
+}
+function moto(c, x, y) {
+  sombra(c, 6, 3); c.fillStyle = "#222"; arred(c, x - 18, y - 4, 36, 8, 4); c.fill(); semSombra(c);
+  c.fillStyle = "#E53935"; arred(c, x - 8, y - 6, 16, 12, 4); c.fill();
+  c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(x - 2, y, 5, 0, 7); c.fill();
+}
+function cancela(c, x, y, W) {
+  c.strokeStyle = "rgba(0,0,0,.3)"; c.lineWidth = 7; c.beginPath(); c.moveTo(W - 14, y + 30); c.lineTo(x + 2, y + 32); c.stroke();
+  c.lineWidth = 6;
+  for (let k = 0; k < 8; k++) { c.strokeStyle = k % 2 ? "#E53935" : "#FFFFFF"; const a = W - 14 - (W - 14 - x) * k / 8, b = W - 14 - (W - 14 - x) * (k + 1) / 8; c.beginPath(); c.moveTo(a, y + 30); c.lineTo(b, y + 30); c.stroke(); }
+  c.fillStyle = "#4A4F57"; c.beginPath(); c.arc(W - 14, y + 30, 6, 0, 7); c.fill();
+}
+function autoLinha(c, x, y) {
+  sombra(c, 10, 5);
+  const g = c.createLinearGradient(x - 30, 0, x + 30, 0); g.addColorStop(0, "#E6A100"); g.addColorStop(0.5, "#FFC107"); g.addColorStop(1, "#E6A100");
+  c.fillStyle = g; arred(c, x - 30, y - 34, 60, 68, 6); c.fill(); semSombra(c);
+  c.fillStyle = "#1B2A3A"; arred(c, x - 22, y - 28, 44, 18, 4); c.fill();
+  c.fillStyle = "#333"; c.fillRect(x - 24, y + 2, 48, 3); c.fillRect(x - 24, y + 12, 48, 3);
+  c.fillStyle = "#FF7A00"; c.beginPath(); c.arc(x, y - 36, 4, 0, 7); c.fill();
+}
+function arvoreCaida(c, x, y) {
+  sombra(c, 8, 4);
+  const g = c.createLinearGradient(0, y - 7, 0, y + 7); g.addColorStop(0, "#8D6E4F"); g.addColorStop(1, "#5D4037");
+  c.fillStyle = g; c.save(); c.translate(x, y); c.rotate(-0.25); arred(c, -70, -7, 120, 14, 6); c.fill(); c.restore(); semSombra(c);
+  arvore(c, x + 54, y - 14, 22, 5);
+}
+function trilhoQuebrado(c, cx, y, g) {
+  c.fillStyle = COR_FUNDO_TRILHO; c.fillRect(cx + g - 6, y - 6, 12, 12);
+  c.strokeStyle = "#1A1A1A"; c.lineWidth = 2; c.beginPath(); c.moveTo(cx + g - 5, y - 5); c.lineTo(cx + g + 1, y); c.lineTo(cx + g - 3, y + 6); c.stroke();
+  c.fillStyle = "#E4E8EE"; c.fillRect(cx + g - 1, y - 30, 2, 22); c.fillRect(cx + g - 1, y + 8, 2, 22);
+  c.strokeStyle = "rgba(255,70,50,.8)"; c.lineWidth = 3; c.beginPath(); c.arc(cx + g, y, 16, 0, 7); c.stroke();
+}
+const COR_FUNDO_TRILHO = "#8D9199";
+
+function desenharCena(c, cena, cx, y, g, W) {
+  const lado = cena.lado === "esq" ? cx - g - 48 : cx + g + 48;
+  switch (cena.id) {
+    case "sinal": return sinal(c, lado, y, cena.cor);
+    case "bandeira": return pessoa(c, lado, y, cena.cor);
+    case "placa_vel": return placa(c, lado, y, String(cena.valor));
+    case "placa_fim": { placa(c, lado, y, ""); c.strokeStyle = "#00163D"; c.lineWidth = 4; c.beginPath(); c.moveTo(lado - 12, y - 6); c.lineTo(lado + 12, y - 30); c.stroke(); return; }
     case "placa_buzina": return placa(c, lado, y, "B", "#FFEF00");
-    case "obstaculo": return pedras(c, cx, y);
-    case "pn_livre": case "pn_carro": {
+    case "equipe":
+      if (cena.lado === "ambos") { pessoa(c, cx + g + 48, y); pessoa(c, cx + g + 74, y + 18); pessoa(c, cx - g - 48, y + 8); return pessoa(c, cx - g - 72, y - 14); }
+      pessoa(c, lado, y); return pessoa(c, lado + (cena.lado === "esq" ? -26 : 26), y + 18);
+    case "pedestre_lado": return pessoa(c, lado + (cena.lado === "esq" ? 10 : -10), y, null, "#6D4C41");
+    case "pessoa_via": pessoa(c, cx + 8, y); if (cena.n > 1) pessoa(c, cx - 14, y - 26); return;
+    case "obstaculo": return cena.tipo === "pedras" ? pedras(c, cx, y) : cena.tipo === "arvore" ? arvoreCaida(c, cx, y) : trilhoQuebrado(c, cx, y, g);
+    case "auto_linha": return autoLinha(c, cx, y);
+    case "pn": {
       sombra(c, 6, 3);
       c.fillStyle = "#3C3F44"; c.fillRect(0, y - 26, W, 52); semSombra(c);
       c.fillStyle = "#2F3237"; c.fillRect(0, y - 26, W, 3); c.fillRect(0, y + 23, W, 3);
@@ -245,7 +313,11 @@ function desenharCena(c, id, cx, y, g, W) {
       c.lineCap = "butt"; c.strokeStyle = "#fff"; c.lineWidth = 7;
       c.beginPath(); c.moveTo(xs - 16, y - 58); c.lineTo(xs + 16, y - 38); c.moveTo(xs + 16, y - 58); c.lineTo(xs - 16, y - 38); c.stroke();
       c.strokeStyle = "#E53935"; c.lineWidth = 3; c.stroke();
-      if (id === "pn_carro") carro(c, cx, y);
+      if (cena.cancela) cancela(c, cx + g + 16, y, W);
+      if (cena.veiculo === "carro") carro(c, cx, y);
+      if (cena.veiculo === "caminhao") caminhao(c, cx, y);
+      if (cena.veiculo === "moto") moto(c, cx - 4, y + 6);
+      if (cena.veiculo === "pedestre") pessoa(c, cx - 6, y + 4, null, "#6D4C41");
     }
   }
 }

@@ -19,7 +19,7 @@ Aplicativo para interação da gestão com os colaboradores, fortalecendo a cult
 - `privacidade.html`: aviso de privacidade (LGPD). Ao mudar o texto, troque `AVISO_VERSAO` em `js/supabase.js`.
 - `js/app.js`: abertura do app e navegação; `js/colaborador.js`: início, missões, carteira e perfil;
   `js/loja.js`: loja; `js/painel.js`: painel de gestão; `js/diario.js`: check-in e quiz do dia;
-  `js/jogo.js`: jogo Rota Certa no AMV; `js/relatos.js`: relatos de segurança; `js/mural.js`: mural de reconhecimentos.
+  `js/jogo-circulacao.js` e `js/jogo-amv.js`: jogos (desenhos em `js/jogo-arte.js`; `js/jogo-vagoes.js` está fora do menu por enquanto); `js/relatos.js`: relatos de segurança; `js/mural.js`: mural de reconhecimentos.
 - `PILOTO.md`: passo a passo para colocar no ar e roteiro de teste.
 
 ## Bitolinhas automáticas (sem aprovação)
@@ -27,7 +27,8 @@ Aplicativo para interação da gestão com os colaboradores, fortalecendo a cult
 - **Check-in diário:** um toque por dia, com bônus a cada 7 dias seguidos e um "compromisso do dia".
 - **Quiz de segurança:** perguntas sorteadas por pessoa e por dia; a resposta certa só aparece depois de responder.
   Staff, Gestão e Admin criam e editam as perguntas em *Painel → Quiz e pontos*.
-- **Jogo Rota Certa no AMV:** Shisa Kanko (apontar e falar) na manobra: a pessoa aponta a alavanca, a agulha e a linha de destino e confere a rota do AMV manual. A 1ª partida do dia vale Bitolinhas; as outras são treino.
+- **Jogos de segurança:** *Olho na Via* (circulação de trem) e *Rota Certa no AMV* (Shisa Kanko na manobra: apontar a alavanca, a agulha
+  e a linha de destino para conferir a rota do AMV manual). A 1ª partida do dia de cada jogo vale Bitolinhas; as outras são treino.
 - **Teto diário:** a soma de check-in, quiz e jogo tem um limite por dia. O Admin ajusta os valores no mesmo painel.
 
 ## Relatos de segurança e reconhecimento
