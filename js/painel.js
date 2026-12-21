@@ -72,7 +72,7 @@ async function secCadastros(el, recarregar) {
     const termo = buscaCad.trim().toLowerCase();
     const lista = data.filter(p => p.situacao === filtroCad && (!termo || p.nome_completo.toLowerCase().includes(termo) || p.email.toLowerCase().includes(termo)));
     q(el, "#lista-cad").innerHTML = lista.map(p => `<div><div class="row"><div><b>${h(p.nome_completo)}</b>
-        <div class="mut">${h(p.cargos?.nome || "Sem cargo")} · ${h(p.coordenacoes?.nome || "Sem coordenação")}</div>
+        <div class="mut">${p.papel === "colaborador" ? h(p.cargos?.nome || "Sem cargo") : "Equipe de gestão"} · ${h(p.coordenacoes?.nome || "Sem coordenação")}</div>
         <div class="mut">${h(p.email)} · nasc. ${dataCurta(p.data_nascimento)} · cadastro ${dataCurta(p.criado_em)}</div></div>
         <span class="tag ${p.papel === "colaborador" ? "n" : "d"}">${PAPEIS[p.papel]}</span></div>
       <div class="acoes">${p.situacao === "aguardando_liberacao" ? `<button class="peq" data-liberar="${p.id}">Liberar acesso</button>` : ""}
@@ -100,17 +100,26 @@ function editarPerfil(p, ls, recarregar) {
   const opt = (lista, atual) => lista.map(([v, t]) => `<option value="${h(v)}" ${String(v) === String(atual) ? "selected" : ""}>${h(t)}</option>`).join("");
   const el = abrirJanela(`<h3>${h(p.nome_completo)}</h3><div class="mut">${h(p.email)}</div>
     <label for="e-papel">Perfil</label><select id="e-papel">${opt(papeis.map(x => [x, PAPEIS[x]]), p.papel)}</select>
-    <div class="mut" style="margin-top:6px">Colaborador faz missões · Staff valida missões e libera cadastros · Gestão libera, promove a Staff e dá pontos por boa prática · Admin controla tudo.</div>
+    <div class="mut" style="margin-top:6px">Ao virar Staff, Gestão ou Admin, o cargo é retirado e a pessoa sai do ranking dos colaboradores. Colaborador faz missões · Staff valida missões e libera cadastros · Gestão libera, promove a Staff e dá pontos por boa prática · Admin controla tudo.</div>
     <label for="e-sit">Situação</label><select id="e-sit">${opt(Object.entries(SITUACOES), p.situacao)}</select>
     ${meu === "admin" ? `<label for="e-coord">Coordenação</label><select id="e-coord">${opt(ls.coordenacoes.map(c => [c.id, c.nome]), p.coordenacao_id)}</select>
-      <label for="e-cargo">Cargo</label><select id="e-cargo">${opt(ls.cargos.map(c => [c.id, c.nome]), p.cargo_id)}</select>
+      <div id="bloco-cargo"><label for="e-cargo">Cargo</label><select id="e-cargo"><option value="">Escolha...</option>${opt(ls.cargos.map(c => [c.id, c.nome]), p.cargo_id)}</select></div>
       <label class="chk"><input type="checkbox" id="e-rel" ${p.staff_ve_relatorio ? "checked" : ""}> Staff pode ver os pontos da coordenação</label>` : ""}
     <div class="aviso" id="aviso-ed"></div>
     <button id="salvar" style="width:100%;margin-top:14px">Salvar</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Cancelar</button>`);
+  // Staff, Gestão e Admin não têm cargo: não contam junto com os colaboradores
+  const cargoVisivel = () => {
+    const bloco = q(el, "#bloco-cargo");
+    if (bloco) bloco.style.display = q(el, "#e-papel").value === "colaborador" ? "" : "none";
+  };
+  q(el, "#e-papel").addEventListener("change", cargoVisivel);
+  cargoVisivel();
   q(el, "#salvar").addEventListener("click", async e => {
     const mud = { papel: q(el, "#e-papel").value, situacao: q(el, "#e-sit").value };
+    if (mud.papel !== "colaborador") mud.cargo_id = null;
+    else if (meu === "admin" && !q(el, "#e-cargo").value) return aviso(q(el, "#aviso-ed"), "erro", "Escolha o cargo do colaborador.");
     if (mud.situacao === "ativo" && p.situacao !== "ativo") mud.liberado_por = S.user.id;
-    if (meu === "admin") Object.assign(mud, { coordenacao_id: +q(el, "#e-coord").value, cargo_id: +q(el, "#e-cargo").value, staff_ve_relatorio: q(el, "#e-rel").checked });
+    if (meu === "admin") Object.assign(mud, { coordenacao_id: +q(el, "#e-coord").value, cargo_id: mud.papel === "colaborador" ? +q(el, "#e-cargo").value : null, staff_ve_relatorio: q(el, "#e-rel").checked });
     e.target.disabled = true;
     const { data, error } = await supabase.from("perfis").update(mud).eq("id", p.id).select("id");
     if (error || !data?.length) { e.target.disabled = false; return aviso(q(el, "#aviso-ed"), "erro", error ? erroAmigavel(error) : "Você não tem permissão para esta mudança."); }
