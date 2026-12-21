@@ -4,7 +4,8 @@
 
 1. **Rodar os ajustes do banco.** No Supabase, abra *SQL Editor*, clique em *New query*, cole todo o conteúdo de
    `supabase/002_piloto.sql` e clique em *Run*. Deve aparecer "Success". Depois faça o mesmo com
-   `supabase/003_cargo_equipe.sql`. Os dois podem rodar de novo sem problema.
+   `supabase/003_cargo_equipe.sql` e, por último, `supabase/004_pontos_automaticos.sql` (check-in, quiz e jogo).
+   Todos podem rodar de novo sem problema.
 2. **Ligar o site.** No GitHub, em *Settings → Pages*, escolha *Deploy from a branch*, branch `main`, pasta `/ (root)`, e salve.
    Em 1 ou 2 minutos o app fica em `https://nielsondlima.github.io/Marco-MRS/` (com letras maiúsculas, igual ao nome do repositório).
 3. **Endereço do site no Supabase.** Em *Authentication → URL Configuration*:
@@ -38,13 +39,17 @@
 | Colaborador | *Loja* → escolher item → *Resgatar* | Saldo desconta e o pedido aparece em "Meus resgates" |
 | Admin | *Painel → Loja e resgates* → *Marcar como entregue* | Pedido fica "Entregue" |
 | Admin | *Painel → Missões* → *Editar* / *Nova missão* / *Encerrar* | Mudança aparece na hora para os colaboradores |
+| Colaborador | *Início → Fazer check-in* | +Bitolinhas na hora; tentar de novo no mesmo dia mostra "já fez o check-in" |
+| Colaborador | *Início → Quiz → Responder* | Acerto credita na hora e mostra a explicação |
+| Colaborador | *Início → Jogo Olho na Via* | 1ª partida do dia credita; as seguintes são treino |
+| Staff | *Painel → Quiz e pontos → Nova pergunta* | Pergunta entra no sorteio do quiz |
 | Todos | *Perfil* | Nível, missões concluídas e ranking da coordenação |
 
 ## 3. O que cada perfil pode fazer
 
-- **Colaborador:** missões, carteira, loja, perfil e ranking.
-- **Staff:** tudo do colaborador + liberar cadastros da coordenação, validar missões e propor missões (o Admin aprova).
-- **Gestão:** só enxerga a própria coordenação. Tudo do colaborador + painel *Minha equipe* (participação, ranking da equipe,
+- **Colaborador:** missões, check-in, quiz, jogo, carteira, loja, perfil e ranking. Só a operação (perfil Colaborador) ganha Bitolinhas.
+- **Staff:** não ganha Bitolinhas (pode conhecer o quiz e o jogo como treino); libera cadastros da coordenação, valida missões e propõe missões (o Admin aprova).
+- **Gestão:** só enxerga a própria coordenação. Não ganha Bitolinhas. Painel *Minha equipe* (participação, ranking da equipe,
   quem ainda não participou, missões mais enviadas), liberar cadastros, promover a Staff, dar Bitolinhas por boa prática e propor missões.
 - **Admin:** tudo, em todas as coordenações: painel *Visão geral* com filtro por coordenação, cadastros e perfis, criar/editar/publicar/encerrar missões, aprovar missões
   propostas, validar, loja e resgates, coordenações e cargos.

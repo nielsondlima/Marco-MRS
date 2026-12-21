@@ -10,6 +10,7 @@ const SECOES = {
   missoes: { nome: "Missões", papeis: ["admin", "gestao", "staff"], tela: secMissoes },
   validacao: { nome: "Validar missões", papeis: ["admin", "staff"], tela: secValidacao },
   boapratica: { nome: "Boa prática", papeis: ["admin", "gestao"], tela: secBoaPratica },
+  quiz: { nome: "Quiz e pontos", papeis: ["admin", "gestao", "staff"], tela: secQuiz },
   loja: { nome: "Loja e resgates", papeis: ["admin"], tela: secLoja },
   listas: { nome: "Coordenações e cargos", papeis: ["admin"], tela: secListas },
 };
@@ -257,11 +258,11 @@ async function secValidacao(el, recarregar) {
 // =============== Boa prática ===============
 async function secBoaPratica(el, recarregar) {
   const [pes, rec] = await Promise.all([
-    supabase.from("perfis").select("id, nome_completo, coordenacoes(nome)").eq("situacao", "ativo").neq("id", S.user.id).order("nome_completo"),
+    supabase.from("perfis").select("id, nome_completo, coordenacoes(nome)").eq("situacao", "ativo").eq("papel", "colaborador").neq("id", S.user.id).order("nome_completo"),
     supabase.from("pontos").select("*, perfis!pontos_colaborador_id_fkey(nome_completo)").eq("origem", "boa_pratica").order("criado_em", { ascending: false }).limit(15),
   ]);
   if (pes.error) throw pes.error;
-  el.innerHTML = `<div class="card"><h3>Reconhecer uma boa prática</h3><div class="mut">Credite Bitolinhas por uma atitude de segurança observada no dia a dia.</div>
+  el.innerHTML = `<div class="card"><h3>Reconhecer uma boa prática</h3><div class="mut">Credite Bitolinhas por uma atitude de segurança observada no dia a dia. Só a operação (perfil Colaborador) recebe Bitolinhas.</div>
       <label for="bp-pessoa">Pessoa</label><select id="bp-pessoa"><option value="">Escolha...</option>${pes.data.map(p => `<option value="${p.id}">${h(p.nome_completo)}${ehAdmin() ? ` (${h(p.coordenacoes?.nome || "")})` : ""}</option>`).join("")}</select>
       <div class="form2"><div><label for="bp-qtd">Bitolinhas</label><input id="bp-qtd" type="number" min="1" step="1" value="50" inputmode="numeric"></div><div></div></div>
       <label for="bp-motivo">Motivo (a pessoa vai ver)</label><input id="bp-motivo" maxlength="140" placeholder="Ex.: Parou a atividade ao perceber um risco">
@@ -346,6 +347,97 @@ async function secListas(el, recarregar) {
       if (error) return aviso(q(j, "#aviso-ren"), "erro", erroAmigavel(error));
       fecharJanela(); recarregar();
     });
+  });
+}
+
+// =============== Quiz e Bitolinhas automáticas ===============
+// Staff, Gestão e Admin criam e editam as perguntas; só o Admin muda os valores e o teto diário.
+let filtroQuiz = "ativas";
+async function secQuiz(el, recarregar) {
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const [pq, cfg, ck, rp] = await Promise.all([
+    supabase.from("quiz_perguntas").select("*").order("tema").order("id"),
+    supabase.from("config_automaticos").select("*").eq("id", 1).maybeSingle(),
+    supabase.from("checkins").select("colaborador_id", { count: "exact", head: true }).eq("dia", hoje),
+    supabase.from("quiz_respostas").select("acertou").eq("dia", hoje).limit(5000),
+  ]);
+  if (pq.error) {
+    if (/quiz_perguntas|does not exist|schema cache/i.test(pq.error.message)) {
+      el.innerHTML = '<div class="card"><b>Falta um ajuste no banco.</b><div class="mut">Rode o arquivo supabase/004_pontos_automaticos.sql no SQL Editor do Supabase para ligar o check-in, o quiz e o jogo.</div></div>';
+      return;
+    }
+    throw pq.error;
+  }
+  const todas = pq.data, c = cfg.data;
+  const lista = todas.filter(p => filtroQuiz === "ativas" ? p.ativo : !p.ativo);
+  const resp = rp.data || [];
+  const acertoPct = resp.length ? Math.round(resp.filter(r => r.acertou).length / resp.length * 100) : null;
+  el.innerHTML = `<div class="card"><h3>Hoje${ehAdmin() ? "" : " na coordenação"}</h3>
+      <div class="mut">${fmt(ck.count || 0)} check-ins · ${fmt(resp.length)} respostas no quiz${acertoPct != null ? ` · ${acertoPct}% de acerto` : ""}</div></div>
+    ${c ? `<div class="card"><h3>Bitolinhas automáticas</h3><div class="mut">Creditadas na hora, sem aprovação. O teto diário vale para a soma de check-in, quiz e jogo.</div>
+      ${ehAdmin() ? `<div class="form2">
+        <div><label for="c-teto">Teto por dia</label><input id="c-teto" type="number" min="0" value="${c.teto_diario}"></div>
+        <div><label for="c-ck">Check-in</label><input id="c-ck" type="number" min="0" value="${c.checkin_pontos}"></div>
+        <div><label for="c-bonus">Bônus 7 dias seguidos</label><input id="c-bonus" type="number" min="0" value="${c.bonus_sequencia}"></div>
+        <div><label for="c-qn">Perguntas por dia</label><input id="c-qn" type="number" min="1" max="10" value="${c.quiz_perguntas_dia}"></div>
+        <div><label for="c-qp">Por acerto no quiz</label><input id="c-qp" type="number" min="0" value="${c.quiz_pontos_acerto}"></div>
+        <div><label for="c-jogo">Jogo (máximo/dia)</label><input id="c-jogo" type="number" min="0" value="${c.jogo_pontos_max}"></div></div>
+        <div class="aviso" id="aviso-cfg"></div><button id="c-salvar" style="margin-top:12px">Salvar valores</button>`
+      : `<div class="mut" style="margin-top:6px">Teto por dia: ${fmt(c.teto_diario)} · Check-in: ${fmt(c.checkin_pontos)} (+${fmt(c.bonus_sequencia)} a cada 7 dias seguidos) · Quiz: ${c.quiz_perguntas_dia} perguntas, ${fmt(c.quiz_pontos_acerto)} por acerto · Jogo: até ${fmt(c.jogo_pontos_max)} na 1ª partida do dia. Só o Admin muda esses valores.</div>`}</div>` : ""}
+    <div class="card"><div class="row"><div><h3>Perguntas do quiz</h3><div class="mut">Cada pessoa recebe ${c?.quiz_perguntas_dia || 3} perguntas sorteadas por dia entre as ativas.</div></div><button class="peq" id="q-nova">Nova pergunta</button></div>
+      <div class="chips" style="margin-top:12px"><button data-fq="ativas" class="${filtroQuiz === "ativas" ? "on" : ""}">Ativas (${todas.filter(p => p.ativo).length})</button><button data-fq="inativas" class="${filtroQuiz === "inativas" ? "on" : ""}">Desativadas (${todas.filter(p => !p.ativo).length})</button></div>
+      <div class="aviso" id="aviso-q"></div>
+      <div class="lista">${lista.map(p => `<div><div class="row"><div><b>${h(p.pergunta)}</b><div class="mut">${h(p.tema)} · Certa: ${h(p.alternativas[p.correta])}</div></div></div>
+        <div class="acoes"><button class="peq sec" data-qed="${p.id}">Editar</button><button class="peq ${p.ativo ? "perigo" : ""}" data-qat="${p.id}" data-v="${p.ativo ? "0" : "1"}">${p.ativo ? "Desativar" : "Ativar"}</button></div></div>`).join("")
+        || '<div class="vazio">Nenhuma pergunta nesta lista.</div>'}</div></div>`;
+  on(el, "[data-fq]", "click", e => { filtroQuiz = e.currentTarget.dataset.fq; secQuiz(el, recarregar); });
+  q(el, "#q-nova").addEventListener("click", () => editarPergunta(null, todas, recarregar));
+  on(el, "[data-qed]", "click", e => editarPergunta(todas.find(p => p.id == e.currentTarget.dataset.qed), todas, recarregar));
+  on(el, "[data-qat]", "click", async e => {
+    const b = e.currentTarget; b.disabled = true;
+    const { error } = await supabase.from("quiz_perguntas").update({ ativo: b.dataset.v === "1" }).eq("id", b.dataset.qat);
+    if (error) { b.disabled = false; return aviso(q(el, "#aviso-q"), "erro", erroAmigavel(error)); }
+    recarregar();
+  });
+  q(el, "#c-salvar")?.addEventListener("click", async e => {
+    const n = id => parseInt(q(el, id).value, 10);
+    const d = { teto_diario: n("#c-teto"), checkin_pontos: n("#c-ck"), bonus_sequencia: n("#c-bonus"), quiz_perguntas_dia: n("#c-qn"), quiz_pontos_acerto: n("#c-qp"), jogo_pontos_max: n("#c-jogo"), atualizado_em: new Date().toISOString() };
+    if (Object.values(d).some(v => typeof v === "number" && !(v >= 0))) return aviso(q(el, "#aviso-cfg"), "erro", "Use números inteiros, zero ou maiores.");
+    if (d.quiz_perguntas_dia < 1 || d.quiz_perguntas_dia > 10) return aviso(q(el, "#aviso-cfg"), "erro", "Perguntas por dia: de 1 a 10.");
+    e.target.disabled = true;
+    const { data, error } = await supabase.from("config_automaticos").update(d).eq("id", 1).select("id");
+    e.target.disabled = false;
+    if (error || !data?.length) return aviso(q(el, "#aviso-cfg"), "erro", error ? erroAmigavel(error) : "Você não tem permissão para esta mudança.");
+    aviso(q(el, "#aviso-cfg"), "ok", "Valores salvos. Já valem para as próximas Bitolinhas.");
+  });
+}
+
+function editarPergunta(p, todas, recarregar) {
+  const v = p || { pergunta: "", alternativas: ["", "", "", ""], correta: 0, explicacao: "", tema: "Segurança", ativo: true };
+  const alts = [...v.alternativas]; while (alts.length < 5) alts.push("");
+  const temas = [...new Set(["Segurança", "Atitude segura", "EPI", "Manobra", "Shisa Kanko", ...todas.map(x => x.tema)])];
+  const el = abrirJanela(`<h3>${p ? "Editar pergunta" : "Nova pergunta"}</h3>
+    <label for="q-perg">Pergunta</label><textarea id="q-perg" rows="3">${h(v.pergunta)}</textarea>
+    <label>Alternativas (marque a certa; deixe em branco as que não usar)</label>
+    ${alts.map((a, i) => `<div class="alt-ed"><input type="radio" name="q-certa" value="${i}" ${i === v.correta ? "checked" : ""} aria-label="Alternativa ${i + 1} é a certa"><input id="q-alt-${i}" maxlength="200" placeholder="Alternativa ${i + 1}" value="${h(a)}"></div>`).join("")}
+    <label for="q-exp">Explicação (aparece depois da resposta)</label><textarea id="q-exp" rows="3">${h(v.explicacao || "")}</textarea>
+    <label for="q-tema">Tema</label><input id="q-tema" list="q-temas" value="${h(v.tema)}"><datalist id="q-temas">${temas.map(t => `<option value="${h(t)}">`).join("")}</datalist>
+    <label class="chk"><input type="checkbox" id="q-ativo" ${v.ativo ? "checked" : ""}> Ativa (entra no sorteio do quiz)</label>
+    <div class="aviso" id="aviso-qe"></div>
+    <button id="salvar" style="width:100%;margin-top:14px">Salvar</button><button class="sec" data-fechar style="width:100%;margin-top:8px">Cancelar</button>`);
+  q(el, "#salvar").addEventListener("click", async e => {
+    const av = q(el, "#aviso-qe");
+    const marcada = +(el.querySelector('input[name="q-certa"]:checked')?.value ?? -1);
+    const usadas = alts.map((_, i) => ({ i, t: q(el, `#q-alt-${i}`).value.trim() })).filter(x => x.t);
+    const correta = usadas.findIndex(x => x.i === marcada);
+    const dados = { pergunta: q(el, "#q-perg").value.trim(), alternativas: usadas.map(x => x.t), correta, explicacao: q(el, "#q-exp").value.trim() || null, tema: q(el, "#q-tema").value.trim() || "Segurança", ativo: q(el, "#q-ativo").checked };
+    if (!dados.pergunta) return aviso(av, "erro", "Escreva a pergunta.");
+    if (usadas.length < 2) return aviso(av, "erro", "Preencha pelo menos 2 alternativas.");
+    if (correta < 0) return aviso(av, "erro", "Marque qual alternativa é a certa (ela precisa estar preenchida).");
+    e.target.disabled = true;
+    const r = p ? await supabase.from("quiz_perguntas").update(dados).eq("id", p.id).select("id") : await supabase.from("quiz_perguntas").insert(dados).select("id");
+    if (r.error || !r.data?.length) { e.target.disabled = false; return aviso(av, "erro", r.error ? erroAmigavel(r.error) : "Você não tem permissão para esta mudança."); }
+    fecharJanela(); recarregar();
   });
 }
 
